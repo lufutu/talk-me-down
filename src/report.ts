@@ -1,7 +1,8 @@
 /**
  * Tells me when the game breaks for somebody, with Sentry. Only the error, the
  * place in the code, the browser and the version go out. The voice, the
- * messages, the names, the link of a flight and the IP address stay here.
+ * messages, the names, the link of a flight and the IP address are
+ * not saved. Sentry can see which country it was.
  */
 
 /** Where errors go. This address is public, it can only receive. */

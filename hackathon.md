@@ -341,7 +341,8 @@ Now strangers play the game on devices I don't have, so I added Sentry. It tells
 me when the game breaks, when the voice line fails and when two friends can't
 connect a call. By default it would also send the IP address and the address of
 the page, which has the code of the flight in it, so I turned that off, and I
-don't record the screen. I sent test errors with an email, a link and a message
+don't record the screen. Sentry still sees the country. A test error from the
+live page arrived and pointed to the right line of the code. I sent test errors with an email, a link and a message
 in them to a pretend server, and none of the three was in what arrived. One page
 sends 5 errors at most. I also changed the icon to the shouting O from the title.
 No Convex feature changed in this step (`src/report.ts`, `src/sentry.ts`,
