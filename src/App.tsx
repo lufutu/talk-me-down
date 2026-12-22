@@ -5,21 +5,31 @@ import {
 } from "@phosphor-icons/react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "../convex/_generated/api";
+import { Host } from "./crew/Host";
+import { Care, Splats, type SplatsHandle } from "./crew/Hud";
+import { Invite } from "./crew/Invite";
+import { TOWER, useParty } from "./crew/party";
+import { savedRoom, saveRoom, type Member, type Room } from "./crew/room";
+import { Names } from "./crew/Talk";
 import { kindness, nextOrder } from "./game/coach";
+import type { Place, Thing } from "./game/crew";
 import { Game, type Moment } from "./game/game";
 import type { Result } from "./game/landing";
 import { CLIPS } from "./game/lines";
 import { MODES } from "./game/modes";
 import type { Plane } from "./game/plane";
+import type { Cast } from "./scene/friends";
 import { SLIDE_SECONDS, Stage } from "./scene/Stage";
+import { useArrivals, useTaps } from "./sound/hooks";
 import { Sound } from "./sound/sound";
 import { Pops, type PopsHandle } from "./ui/Effects";
 import { Forecast } from "./ui/Forecast";
 import {
   Bubble,
   Dials,
-  Mute,
+  SoundButtons,
   Panic,
   Timer,
   Wave,
@@ -30,7 +40,7 @@ import { Radar, type RadarHandle } from "./ui/Radar";
 import { addFlight, readRecords } from "./ui/records";
 import { Reels } from "./ui/Reels";
 import { RepairPanel, type RepairHandle } from "./ui/RepairPanel";
-import { ResultCard, type Flight } from "./ui/ResultCard";
+import { ResultCard, type Flight, type Mine } from "./ui/ResultCard";
 import { Gains, Score, type GainsHandle } from "./ui/Score";
 import { SituationCard } from "./ui/SituationCard";
 import { Timing, type Reaction } from "./ui/Timing";
@@ -100,6 +110,8 @@ function look(flight: Game) {
     clovers: flight.clovers,
     reels: flight.clock < REELS,
     controls,
+    care: [...flight.care].map(([job, value]) => ({ job, value })),
+    united: flight.united,
     situation: situation && { ...situation },
     repair: repair && { ...repair },
   };
@@ -129,9 +141,31 @@ export default function App() {
   const [sound] = useState(
     () => new Sound((text, from, to) => echo.say(text, from, to)),
   );
-  const [muted, setMuted] = useState(sound.muted);
   /** What the sound already followed: Gary's line, his hands, the wheels. */
   const played = useRef({ line: -1, hands: "on", gear: false, panic: 0 });
+  const openRoom = useMutation(api.rooms.open);
+  const [room, setRoom] = useState<Room | null>(savedRoom);
+  const [crew, setCrew] = useState<Member[]>([]);
+  const cast = useRef<Cast | null>(null);
+  const onCast = useCallback((now: Cast | null) => {
+    cast.current = now;
+  }, []);
+  const party = useParty(
+    room && { code: room.code, key: room.hostKey },
+    TOWER,
+    cast,
+    sound,
+  );
+  const names = crew.map(({ name }) => name);
+  useArrivals(sound, names);
+  const phaseNow = useRef<Phase>("title");
+  // In the air the radio and the panel make their own noises.
+  const isQuiet = useCallback(() => phaseNow.current === "flying", []);
+  useTaps(sound, isQuiet);
+  /** Number of this flight for the friends, or 0 on the ground. */
+  const [flightId, setFlightId] = useState(0);
+  const invitation = useRef<HTMLDialogElement>(null);
+  const splats = useRef<SplatsHandle>(null);
   const pops = useRef<PopsHandle>(null);
   const gains = useRef<GainsHandle>(null);
   const repairs = useRef<RepairHandle>(null);
@@ -156,7 +190,7 @@ export default function App() {
   const [touchdown, setTouchdown] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [reactions, setReactions] = useState<Reaction[]>([]);
-  const [flown, setFlown] = useState<Flight | null>(null);
+  const [flown, setFlown] = useState<(Flight & Mine) | null>(null);
   const [shown, setShown] = useState(() => look(firstGame));
 
   const takeOff = useCallback(
@@ -172,12 +206,12 @@ export default function App() {
       setResult(null);
       setTouchdown(false);
       setHeard({ text: "", final: true });
+      setFlightId(Date.now());
       setPhase("flying");
     },
     [choice, sound],
   );
 
-  const phaseNow = useRef(phase);
   useEffect(() => {
     phaseNow.current = phase;
     // On a phone the keyboard would cover half of the plane.
@@ -185,6 +219,7 @@ export default function App() {
       input.current?.focus();
   }, [phase, voice]);
 
+  const friends = crew.length;
   // Runs right after a frame is drawn, so an order is timed until it shows.
   const onFrame = useCallback(
     (dt: number, moments: Moment[]) => {
@@ -203,10 +238,11 @@ export default function App() {
       if (flight.line.id !== before.line) {
         before.line = flight.line.id;
         void sound.say(flight.line, flight.panic, flight.helium);
+        if (flight.line.clip.startsWith("sneeze-")) sound.sample("sneeze");
         slow.current = 1;
       }
       for (const moment of moments) {
-        sound.play(moment);
+        sound.play(moment, flight.skies);
         pops.current?.show(moment);
         if (moment === "situation" && flight.situation)
           sound.trouble(flight.situation.key);
@@ -222,6 +258,7 @@ export default function App() {
           rain: flight.skies.includes("storm"),
           windy:
             flight.skies.includes("wind") || flight.skies.includes("storm"),
+          screaming: friends > 0 && flight.panic > 85,
         });
       dials.current?.draw(flight.plane);
       const age = (seen.current?.at ?? 999) - flight.timeLeft;
@@ -264,19 +301,13 @@ export default function App() {
           setTouchdown(true);
           sound.land(flight.result.outcome);
           const { outcome, score, trust } = flight.result;
-          const { mode, twist, slaps, fixed, failed, points, tally } = flight;
+          const { report } = flight;
+          const { mode, twist, slaps, fixed, points } = report;
           const added = addFlight(flight);
           setRecords(added.records);
-          const broken = fixed + failed + (flight.repair ? 1 : 0);
           setFlown({
-            mode,
-            twist,
-            points,
-            tally: { ...tally },
-            combo: flight.bestCombo,
-            slaps,
-            fixed,
-            broken,
+            ...report,
+            tally: { ...report.tally },
             fresh: added.fresh,
             best: added.records.best,
             isBest: added.isBest,
@@ -308,23 +339,45 @@ export default function App() {
       slow.current = 0;
       setShown(look(flight));
     },
-    [recordLanding, recordReaction, sound, voice],
+    [friends, recordLanding, recordReaction, sound, voice],
   );
 
+  useEffect(() => {
+    // After a landing the band plays the end, and then the lobby by itself.
+    if (phase === "title") sound.music.play("lobby");
+    else if (phase === "flying") sound.music.play("flight");
+    else if (phase === "connecting") sound.music.play(null);
+  }, [phase, sound]);
+  const talking = !!party.call || (voice && phase === "flying");
+  useEffect(() => sound.music.soften(talking), [talking, sound]);
   useEffect(() => {
     void sound.preload(CLIPS);
     return () => {
       sound.hush();
       sound.stopEngine();
+      sound.music.play(null);
     };
   }, [sound]);
 
+  const onPrank = useCallback(
+    (thing: Thing, place: Place) => {
+      splats.current?.show(thing, place);
+      sound.prank(thing);
+    },
+    [sound],
+  );
+  const invite = async () => {
+    if (room) return invitation.current?.showModal();
+    const hostKey = crypto.randomUUID();
+    const code = await openRoom({ hostKey }).catch(() => null);
+    if (!code) return setProblem("No room for friends now. Try again soon.");
+    saveRoom({ code, hostKey });
+    // The invitation is only there once there is a room
+    flushSync(() => setRoom({ code, hostKey }));
+    invitation.current?.showModal();
+  };
   const mouth = useCallback(() => sound.mouth(), [sound]);
   const ding = useCallback(() => sound.play("beep"), [sound]);
-  const toggleSound = () => {
-    sound.mute(!muted);
-    setMuted(!muted);
-  };
 
   const talk = () => {
     sound.start();
@@ -346,22 +399,23 @@ export default function App() {
             String(Math.min(0.88, peak * 1.7)),
           ),
         onOrder: (order) => {
-          turnHadOrder.current = true;
           const ago = (performance.now() - order.spokenAt) / 1000;
-          game.current.order(
+          const used = game.current.order(
             order.action,
             order.amount,
             order.fixes,
             ago,
             order.said,
           );
+          if (!used) return;
+          turnHadOrder.current = true;
           waiting.current.push(order);
         },
+        onVoice: () => game.current.voice(),
         onTranscript: (text, final) => {
           setHeard({ text, final });
           if (!final) return;
-          if (!turnHadOrder.current && text.split(" ").length > 1)
-            game.current.confused();
+          if (!turnHadOrder.current) game.current.mumble(text);
           turnHadOrder.current = false;
         },
         onEnd: (message) => {
@@ -393,9 +447,10 @@ export default function App() {
     const text = order.trim();
     if (!text) return;
     const commands = parseCommands(text.split(/\s+/), true);
-    for (const { action, amount, said } of commands)
-      game.current.order(action, amount, false, 0, said);
-    if (!commands.length) game.current.confused();
+    const used = commands.filter(({ action, amount, said }) =>
+      game.current.order(action, amount, false, 0, said),
+    );
+    if (!used.length) game.current.mumble(text);
     setHeard({ text, final: true });
     setTyped("");
   };
@@ -407,6 +462,12 @@ export default function App() {
   };
 
   const flying = phase === "flying";
+  const { call } = party;
+  const onRadio = voice && flying;
+  useEffect(() => {
+    // Gary would take an order from a friend's voice in the loudspeaker.
+    call?.deafen(onRadio);
+  }, [call, onRadio]);
   const { repair, situation } = shown;
   const score = (
     <Score
@@ -424,8 +485,19 @@ export default function App() {
     !(HAS_BUTTON.test(shown.hint) || shown.hint === shown.controls.kind);
   return (
     <main className="relative h-full overflow-clip select-none">
-      <Stage game={game} running={flying} onFrame={onFrame} mouth={mouth} />
+      <Stage
+        game={game}
+        running={flying}
+        onFrame={onFrame}
+        mouth={mouth}
+        people={crew}
+        onCast={onCast}
+        level={party.level}
+      />
 
+      {(phase === "title" || phase === "connecting") && crew.length > 0 && (
+        <Names cast={cast} party={party} people={names} />
+      )}
       {(phase === "title" || phase === "connecting") && (
         <Title
           calling={phase === "connecting" ? step : null}
@@ -433,8 +505,10 @@ export default function App() {
           choice={choice}
           records={records}
           line={firstGame.line.text}
-          muted={muted}
-          onMute={toggleSound}
+          friends={crew.length}
+          party={crew.length ? party : null}
+          sound={sound}
+          onInvite={() => void invite()}
           onChoose={choose}
           onTalk={talk}
           onType={() => {
@@ -454,6 +528,17 @@ export default function App() {
       )}
       {flying && <Gains ref={gains} />}
       {flying && <Pops ref={pops} />}
+      {flying && <Splats ref={splats} />}
+      {room && (
+        <Host
+          room={room}
+          game={game}
+          flight={flightId}
+          onCrew={setCrew}
+          onPrank={onPrank}
+        />
+      )}
+      {room && <Invite ref={invitation} room={room} crew={crew} />}
       {flying && !touchdown && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 big:p-5">
           <div className="flex min-h-0 items-start justify-between gap-2">
@@ -471,7 +556,7 @@ export default function App() {
               <div className="hidden flat:block big:block">{score}</div>
               <div className="flex flex-col items-center gap-2 flat:flex-row big:flex-row">
                 <Timer seconds={shown.seconds} />
-                <Mute muted={muted} onToggle={toggleSound} />
+                <SoundButtons sound={sound} />
               </div>
               <div className="hidden flat:block big:absolute big:top-full big:left-1/2 big:mt-2 big:block big:-translate-x-1/2">
                 {forecast}
@@ -482,6 +567,7 @@ export default function App() {
               className={`absolute top-40 right-3 flat:top-3 flat:right-22 big:top-54 big:right-5 ${repair ? "max-big:hidden" : ""}`}
             >
               <Radar ref={radar} />
+              <Care bars={shown.care} united={shown.united} />
             </div>
           </div>
 
@@ -582,16 +668,27 @@ export default function App() {
         </div>
       )}
 
+      {phase === "over" && crew.length > 0 && (
+        <Names cast={cast} party={party} people={names} />
+      )}
       {phase === "over" && result && flown && (
         <ResultCard
           result={result}
           flight={flown}
+          mine={flown}
           slaps={slaps}
           everyone={everyone}
+          crew={
+            room && crew.length > 0
+              ? { code: room.code, flight: flightId, party, people: crew }
+              : undefined
+          }
+          sound={sound}
           onAgain={() => (voice ? again() : takeOff(false))}
           onHome={() => {
             sound.hush();
             game.current = newGame(choice);
+            setFlightId(0);
             setPhase("title");
           }}
         />
@@ -601,6 +698,7 @@ export default function App() {
 
   function again() {
     game.current = newGame(choice);
+    setFlightId(0);
     talk();
   }
 }

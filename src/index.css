@@ -150,6 +150,24 @@ input {
     transform: scale(1.1);
   }
 }
+/* Something thrown at the plane sticks for a moment, then slides off */
+@utility splat {
+  animation: splat 2.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes splat {
+  0% {
+    transform: translateY(60vh) scale(2.4) rotate(40deg);
+  }
+  12%,
+  78% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(5rem) rotate(-5deg);
+    opacity: 0;
+  }
+}
 /* A phone that wants to be picked up */
 @utility ringing {
   animation: ringing 1.3s ease-out infinite;

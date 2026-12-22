@@ -8,16 +8,33 @@ import {
   type FlyAction,
   type PickAction,
 } from "../voice/commands.ts";
+import { feelingOf, topicOf } from "./chatter.ts";
 import { flyWell, idealAltitude } from "./coach.ts";
+import {
+  BAD_WORK,
+  crewEnding,
+  GOOD_WORK,
+  HIGH,
+  LOW,
+  NEGLECT,
+  PLACES,
+  pushOf,
+  surpriseOf,
+  verdictOf,
+  type Job,
+  type Place,
+  type Push,
+  type Surprise,
+  type Thing,
+} from "./crew.ts";
 import { judge, type Result } from "./landing.ts";
 import { isPilotLine, LINES, type LineKey } from "./lines.ts";
 import { mix, MODES, rollSkies, type Mode, type Weather } from "./modes.ts";
 import { MOUNTAIN, newPlane, steer, step, type Plane } from "./plane.ts";
 import { comboFor, landingPoints, newTally, type Reason } from "./points.ts";
 import {
-  GREEN_HALF,
   HITS_NEEDED,
-  needle,
+  lastGreen,
   newRepair,
   type Repair,
   type RepairKind,
@@ -39,9 +56,16 @@ import {
 export const FLIGHT_SECONDS = 180;
 /** Found fuel never makes a flight longer than this. */
 const LONGEST = 194;
+/** Seconds the needle waits for the word once somebody starts to talk. */
+const WAIT_FOR_WORD = 2;
 /** Seconds between the start of a slap and the moment it lands. */
 export const SLAP_LANDS = 0.3;
+/** Pranks that shake the plane at the same time. */
+const MOST_MESS = 12;
 const AWAKE = [11, 8, 6];
+/** What an answer to the manual is for. */
+const repairFor = (action: FixAction): RepairKind =>
+  action === "hit" ? "gauge" : action.startsWith("cut_") ? "wires" : "buttons";
 const HARDER: Record<Amount, Amount> = {
   gentle: "normal",
   normal: "hard",
@@ -88,6 +112,7 @@ export type Moment =
   | "slip"
   | "blip"
   | "terrain"
+  | "splat"
   | "weather";
 
 /** One flight: the plane, and Gary, who does exactly what he is told. */
@@ -158,11 +183,35 @@ export class Game {
   /** Everything that happened since somebody last emptied this list. */
   moments: Moment[] = [];
 
+  /** How well friends look after each job, 0 to 100. Empty without friends. */
+  care = new Map<Job, number>();
+  /** Everything that friends threw, in order. */
+  pranks: { thing: Thing; place: Place }[] = [];
+  /** What is left of the pranks. It shakes the plane until friends clean up. */
+  mess = 0;
+  /** Seconds that all of them worked together. */
+  together = 0;
+  /** What friends want Gary to do when the player says nothing. */
+  votes: string[] = [];
+  /** Number of the last situation. */
+  round = 0;
+
+  /** How a job was when the last friend left it. */
+  private left = new Map<Job, number>();
+  private nextFlicker = 0;
+  private crewEarned = 0;
   private beforeFlying: Plane["target"] | null = null;
   private lookLeft = 0;
   private sinceLine = 0;
   private sinceComfort = 99;
   private sinceRepair = 99;
+  private sinceHit = 99;
+  /** An order that nobody needed, in the sentence that is spoken now. */
+  private unused: "pick" | "fix" | null = null;
+  /** What they already talked about. */
+  private topics = new Set<LineKey>();
+  /** Where the needle was when somebody started to talk. */
+  private shout: { clock: number; left: number } | null = null;
   private drift = 0;
   private woken = 0;
   private used = new Map<LineKey, number>();
@@ -244,9 +293,38 @@ export class Game {
     return Math.hypot(this.plane.x, this.plane.z);
   }
 
-  /** `ago` is how many seconds back the player said it. */
-  order(action: Action, amount: Amount, fixes = false, ago = 0, said = "") {
-    if (this.result) return;
+  /**
+   * `ago` is how many seconds back the player said it. False when there is
+   * nothing to do with it now, like "duck" when no button is broken. Then the
+   * whole sentence may still mean something: give it to `mumble`.
+   */
+  order(
+    action: Action,
+    amount: Amount,
+    fixes = false,
+    ago = 0,
+    said = "",
+  ): boolean {
+    if (this.result) return true;
+    if (isPicking(action) && action !== "pick_boo" && !this.choice(action)) {
+      this.unused = "pick";
+      return false;
+    }
+    if (isFixing(action) && this.repair?.kind !== repairFor(action)) {
+      this.unused = "fix";
+      return false;
+    }
+    this.obey(action, amount, fixes, ago, said);
+    return true;
+  }
+
+  private obey(
+    action: Action,
+    amount: Amount,
+    fixes: boolean,
+    ago: number,
+    said: string,
+  ) {
     if (isPicking(action)) return this.decide(action);
     if (isFixing(action)) return this.fix(action, ago);
     if (fixes && this.beforeFlying) this.plane.target = this.beforeFlying;
@@ -309,12 +387,29 @@ export class Game {
     }
   }
 
-  /** A whole sentence went by and Gary found nothing to do in it. */
-  confused() {
-    if (this.result) return;
+  /** A sentence without an order. Gary answers what it is about. */
+  private answer(text: string) {
+    const topic = topicOf(text);
+    const { unused } = this;
+    this.unused = null;
+    // The transcript may repeat the last answer after the trouble is over.
+    const late =
+      unused === "fix"
+        ? this.repair || this.sinceRepair < 4
+        : unused === "pick" && (this.ending?.since ?? 9) < 4;
+    if (!topic && late) return;
+    if (!topic && !unused && text.trim().split(/\s+/).length < 2) return;
     this.quiet = 0;
-    this.scare(2);
-    this.say("confused");
+    if (!topic) {
+      if (unused === "fix") return this.say("nothing_to_fix");
+      this.scare(2);
+      return this.say("confused");
+    }
+    this.panic = Math.max(0, Math.min(100, this.panic + feelingOf(topic)));
+    // Every new topic is a little show for the passengers.
+    if (!this.topics.has(topic)) this.earn(30, "style", false);
+    this.topics.add(topic);
+    this.say(topic);
   }
 
   step(dt: number) {
@@ -353,7 +448,7 @@ export class Game {
         Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1) * 0.8 + Math.sin(t * 0.47);
       plane.roll += gust * sky.gust * dt;
     }
-    plane.x += this.wind * dt;
+    plane.x += this.wind * (this.united ? 0.4 : 1) * dt;
     if (this.helium) plane.altitude += 5 * dt;
     if (this.twist === "heavy") plane.altitude -= 3 * dt;
     if (this.tow > 0) {
@@ -363,6 +458,7 @@ export class Game {
     step(plane, dt, sky.grip);
     this.troubleStep(dt);
     this.twistStep(dt);
+    this.crewStep(dt);
     this.radarStep(dt);
     this.stayOnLine(dt);
 
@@ -408,11 +504,184 @@ export class Game {
       this.result = judge(plane, this.panic, this.gearDown, broken, "missed");
     }
     if (this.result) {
+      Object.assign(this.result, crewEnding(this.result.outcome, this.verdict));
       const { panic, timeLeft, clovers, gearDown: gear } = this;
       const rest = { panic, timeLeft, clovers, gear };
       this.add(landingPoints(plane, this.result, rest), "landing");
       this.say(this.result.outcome);
     }
+  }
+
+  /** The numbers of the flight for the result card. */
+  get report() {
+    const { mode, twist, points, tally, bestCombo: combo, slaps, fixed } = this;
+    const broken = fixed + this.failed + (this.repair ? 1 : 0);
+    return { mode, twist, points, tally, combo, slaps, fixed, broken };
+  }
+
+  /** Everybody who came along does their job. */
+  get united() {
+    return this.care.size > 0 && [...this.care.values()].every((c) => c > HIGH);
+  }
+  get verdict() {
+    return verdictOf(this.pranks, this.together / Math.max(1, this.clock));
+  }
+
+  /** What friends want in the situation of now. */
+  listen(votes: string[]) {
+    this.votes = votes;
+  }
+
+  /** Which jobs somebody has now. A new one starts out fine,
+   *  and walking away from one does not make it better. */
+  hire(jobs: Job[]) {
+    for (const [job, care] of this.care)
+      if (!jobs.includes(job)) {
+        this.care.delete(job);
+        this.left.set(job, care);
+      }
+    for (const job of jobs)
+      if (!this.care.has(job)) this.care.set(job, this.left.get(job) ?? 80);
+  }
+
+  /** A friend did their job, or tried to. */
+  work(job: Job, good: boolean) {
+    const now = this.care.get(job);
+    if (this.result || now === undefined) return false;
+    const next = now + (good ? GOOD_WORK : BAD_WORK);
+    this.care.set(job, Math.max(0, Math.min(100, next)));
+    if (good) this.mess = Math.max(0, this.mess - 0.6);
+    return true;
+  }
+
+  /** A friend puts a hand on what is broken. `part` is what they touched. */
+  lendHand(part: string) {
+    const { repair } = this;
+    if (this.result || !repair || this.hiding > 0) return false;
+    // Their own needle decides, because ours is a second ahead.
+    if (repair.kind === "gauge") this.hits(repair);
+    else if (repair.kind === "wires") this.fix(`cut_${part}` as FixAction, 0);
+    else this.fix(`press_${part}` as FixAction, 0);
+    return true;
+  }
+
+  /** Not when the ground is near. Nobody could do anything about it. */
+  get prankable() {
+    return !this.result && this.plane.z > 900 && this.plane.altitude > 130;
+  }
+
+  /** A friend puts something where it does not belong. */
+  prank(thing: Thing, place: Place) {
+    if (!this.prankable) return false;
+    this.pranks.push({ thing, place });
+    this.mess = Math.min(MOST_MESS, this.mess + 1);
+    this.moments.push("splat");
+    this.note("prank");
+    const surprise = surpriseOf(thing, place);
+    if (surprise && this.surprise(surprise)) return true;
+    this.push(pushOf(thing, place));
+    const { job, line } = PLACES[place];
+    const care = this.care.get(job);
+    if (care !== undefined) this.care.set(job, Math.max(0, care - 25));
+    if (this.busy() || this.sinceLine < 2) return true;
+    if (thing === "bees") this.say("got_bees");
+    else if (line) this.say(line);
+    return true;
+  }
+
+  private push({ roll, climb, speed, panic, blind, fuel, disco }: Push) {
+    const { plane } = this;
+    if (roll) plane.roll += this.random() < 0.5 ? -roll : roll;
+    if (climb) plane.altitude = Math.max(70, plane.altitude + climb);
+    if (speed) plane.speed = Math.max(95, plane.speed + speed);
+    if (panic) this.panic = Math.max(0, Math.min(100, this.panic + panic));
+    if (blind) this.blind = Math.max(this.blind, blind);
+    if (fuel)
+      this.timeLeft = Math.max(
+        Math.min(5, this.timeLeft),
+        this.timeLeft + fuel,
+      );
+    if (disco) {
+      this.disco = Math.max(this.disco, disco);
+      this.moments.push("disco");
+    }
+  }
+
+  /** False when there is no room for it now. */
+  private surprise(what: Surprise) {
+    const { pilot, plane } = this;
+    const free = !this.busy() && this.hiding <= 0 && pilot.state !== "awake";
+    switch (what) {
+      case "goose":
+      case "sneeze":
+        if (!free || this.hands !== "on" || plane.z < 1500) return false;
+        this.startSituation(what);
+        return true;
+      case "wake":
+        if (pilot.state !== "asleep" || plane.z < 1500) return false;
+        this.pilot = { state: "awake", left: 5 };
+        this.say("pilot_awake");
+        return true;
+      case "faint":
+        if (pilot.state === "gone") return false;
+        this.knockOut();
+        return true;
+      case "slip":
+        if (!free || this.hands !== "on") return false;
+        this.hands = "off";
+        this.drift = this.random() < 0.5 ? -1 : 1;
+        this.say("buttery");
+        return true;
+      case "party":
+        this.push({ disco: 12 });
+        if (free) this.say("button_disco");
+        return true;
+      case "cool":
+        this.refuel(6);
+        this.moments.push("good");
+        return true;
+      case "sweet":
+        this.push({ panic: -14 });
+        this.moments.push("good");
+        return true;
+      case "gear":
+        this.gearDown = false;
+        this.push({ panic: 5 });
+    }
+    return true;
+  }
+
+  /** The jobs of friends: bars run down, and a low one hurts. */
+  private crewStep(dt: number) {
+    const { mess, plane, clock } = this;
+    if (mess > 1 && this.pilot.state !== "awake") {
+      plane.roll +=
+        (Math.sin(clock * 2.3) + Math.sin(clock * 0.9) * 0.9) * mess * 3 * dt;
+      if (plane.altitude > 40)
+        plane.altitude += Math.sin(clock * 0.35) * mess * 2.2 * dt;
+      this.scare(mess * 0.12 * dt);
+      this.mess -= 0.02 * dt;
+    }
+    if (!this.care.size) return;
+    for (const [job, care] of this.care) {
+      this.care.set(job, Math.max(0, care - (100 / NEGLECT) * dt));
+      if (care >= LOW) continue;
+      if (job === "engine")
+        this.timeLeft = Math.max(0, this.timeLeft - 0.12 * dt);
+      else if (job === "gary") this.scare(0.6 * dt);
+      else if (job === "cabin") this.scare(0.4 * dt);
+      else if ((this.nextFlicker -= dt) <= 0) {
+        this.nextFlicker = 4 + this.random() * 3;
+        this.blind = Math.max(this.blind, 1.2);
+      }
+    }
+    if (!this.united) return;
+    this.together += dt;
+    this.panic = Math.max(0, this.panic - 0.8 * dt);
+    this.crewEarned += 15 * dt;
+    const whole = Math.floor(this.crewEarned / 10) * 10;
+    this.crewEarned -= whole;
+    this.add(whole, "crew");
   }
 
   /** Points as they are, without the combo. */
@@ -578,9 +847,18 @@ export class Game {
     return true;
   }
 
+  private choice(action: PickAction) {
+    const { situation } = this;
+    return (
+      situation &&
+      SITUATIONS[situation.key].choices.find(
+        ({ pick }) => `pick_${pick}` === action,
+      )
+    );
+  }
+
   private decide(action: PickAction) {
     const word = action.slice(5);
-    const { situation } = this;
     if (word === "boo") {
       this.quiet = 0;
       this.moments.push("boo");
@@ -593,10 +871,7 @@ export class Game {
       this.note("boo");
       return this.say("hiccups_gone");
     }
-    const choice =
-      situation &&
-      SITUATIONS[situation.key].choices.find(({ pick }) => pick === word);
-    // A word from another situation, or the transcript says it once more.
+    const choice = this.choice(action);
     if (!choice) return;
     this.orders++;
     this.quiet = 0;
@@ -835,8 +1110,15 @@ export class Game {
       if (situation.left > 0) return;
       // Nobody said anything, so Gary decides. That is worth nothing.
       this.note("alone");
+      // Friends may have an opinion.
       const { choices } = SITUATIONS[situation.key];
-      return this.endSituation(this.roll(this.pick(choices).outcomes), false);
+      const wanted = choices.filter(({ pick }) => this.votes.includes(pick));
+      const count = ({ pick }: { pick: string }) =>
+        this.votes.filter((vote) => vote === pick).length;
+      const top = Math.max(0, ...wanted.map(count));
+      const best = wanted.filter((choice) => count(choice) === top);
+      const { outcomes } = this.pick(best.length ? best : choices);
+      return this.endSituation(this.roll(outcomes), false);
     }
     const ready =
       this.hiding <= 0 &&
@@ -870,6 +1152,8 @@ export class Game {
   private startSituation(key: SituationKey) {
     const { seconds, line } = SITUATIONS[key];
     this.situation = { key, left: seconds };
+    this.votes = [];
+    this.round++;
     this.ending = null;
     this.moments.push("situation");
     this.say(line);
@@ -882,7 +1166,12 @@ export class Game {
 
   private repairStep(repair: Repair, dt: number) {
     const { plane } = this;
-    if (repair.kind === "gauge") repair.clock += dt;
+    this.sinceHit += dt;
+    if (this.shout && (this.shout.left -= dt) <= 0) this.shout = null;
+    if (repair.kind === "gauge") {
+      if (repair.held > 0) repair.held -= dt;
+      else repair.clock += dt;
+    }
     if (this.hiding > 0) return;
     repair.left -= dt;
     if (repair.kind === "gauge")
@@ -897,6 +1186,7 @@ export class Game {
 
   private endRepair(worked: boolean) {
     this.repair = null;
+    this.shout = null;
     this.sinceRepair = 0;
     this.rest();
     if (worked) {
@@ -911,15 +1201,8 @@ export class Game {
 
   private fix(action: FixAction, ago: number) {
     const { repair } = this;
-    const [verb, what] = action.split("_");
-    const kind = { cut: "wires", press: "buttons", hit: "gauge" }[verb];
-    if (!repair || repair.kind !== kind) {
-      // The transcript may repeat the last answer after the repair is over.
-      if (repair || this.sinceRepair < 4) return;
-      this.orders++;
-      this.quiet = 0;
-      return this.say("nothing_to_fix");
-    }
+    const what = action.split("_")[1];
+    if (!repair) return;
     this.orders++;
     this.quiet = 0;
     if (this.hiding > 0) return this.say("hiding");
@@ -946,9 +1229,44 @@ export class Game {
       if (repair.done === repair.order.length) return this.works();
       return this.say("button_ok");
     }
-    const at = needle(repair.clock - Math.min(ago, 2));
-    if (Math.abs(at - repair.green) > GREEN_HALF)
+    // "Hit it, hit it!" arrives as two orders, but it is one shout.
+    if (this.sinceHit < 0.3) return;
+    this.sinceHit = 0;
+    const shout = this.shout;
+    this.shout = null;
+    const { held } = repair;
+    repair.held = 0;
+    // The microphone knows when the shout began. The speech service only guesses.
+    const at = shout ? shout.clock : repair.clock - Math.min(ago, 2);
+    if (!held && lastGreen(at, repair.green) === undefined)
       return this.hurts("thumb", "hit_missed");
+    this.hits(repair);
+  }
+
+  /** Words without an order in them, or with one that Gary has no use for. */
+  mumble(text: string) {
+    if (this.result) return;
+    const { repair } = this;
+    // The needle waits for one thing only, so an accent does not matter.
+    if (repair?.kind === "gauge" && repair.held > 0) return this.fix("hit", 0);
+    this.answer(text);
+  }
+
+  /**
+   * Somebody started to talk. The word is only known half a second later or
+   * more, so a needle in the green stops and waits for it.
+   */
+  voice() {
+    const { repair } = this;
+    if (repair?.kind !== "gauge" || repair.held > 0) return;
+    this.shout = { clock: repair.clock, left: WAIT_FOR_WORD };
+    const green = lastGreen(repair.clock, repair.green);
+    if (green === undefined) return;
+    repair.clock = green;
+    repair.held = WAIT_FOR_WORD;
+  }
+
+  private hits(repair: Repair & { kind: "gauge" }) {
     repair.hits++;
     this.moments.push("hit");
     if (repair.hits >= HITS_NEEDED) return this.works();

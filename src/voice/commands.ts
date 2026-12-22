@@ -192,9 +192,9 @@ const STEER_CONTEXT = new Set(
     " ",
   ),
 );
-// "two minutes left" is about time, not direction.
+// "two minutes left" is about time, and "I left my keys" is about keys.
 const LEFT_OVER = new Set(
-  "minute minutes second seconds mile miles time fuel have has nothing anything much".split(
+  "i we he she they who just minute minutes second seconds mile miles time fuel have has nothing anything much".split(
     " ",
   ),
 );
@@ -315,7 +315,13 @@ function matchAt(
     const phrase = PHRASES[`${text} ${tokens[i + 1].text}`];
     if (phrase) return { action: phrase, length: 2 };
   }
-  if (Object.hasOwn(SINGLE, text)) return { action: SINGLE[text], length: 1 };
+  // "My cat is faster than you", "Hold my beer"
+  const next = sameClause(tokens, i, i + 1) && tokens[i + 1].text;
+  const small =
+    (next === "than" && text.endsWith("er")) ||
+    (next === "my" && text === "hold");
+  if (Object.hasOwn(SINGLE, text) && !small)
+    return { action: SINGLE[text], length: 1 };
 
   const before = [i - 1, i - 2, i - 3]
     .filter((j) => sameClause(tokens, i, j))

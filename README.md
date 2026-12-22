@@ -9,6 +9,8 @@ The tourist is called Gary. He sells carpets, he is scared, and he does exactly
 what you say, word for word. You have 3 minutes of fuel to get him down on the
 runway.
 
+Play it at https://talkmedown.lufutu.com
+
 ## Run it
 
 1. Install and start. Convex runs on your own machine, you don't need an account.
@@ -61,6 +63,10 @@ He takes words literally, so "pull the yoke" and "let go" do what they say. When
 his panic is high he does too much of everything, and at the top he covers his
 eyes for a few seconds.
 
+You can also just talk. Ask for his name, tell him a joke, offer him pizza or
+insult him, and Gary answers what you said. He knows about 50 topics, a new one
+gives you a few points, and when he has no idea what you mean he tells you that.
+
 ## Slap the pilot
 
 Say "slap the pilot" and Gary slaps him. The pilot wakes up and flies for a few
@@ -77,7 +83,8 @@ tell Gary what to do before the time is up:
 - **Wires.** Find the right wire with the rule, then say "cut the red wire".
 - **Buttons.** The buttons have pictures and no names. The manual says "the one
   wolves sing to", you say "press the moon".
-- **Engine.** Say "hit it" when the needle is in the green, 2 times.
+- **Engine.** Say "hit it" when the needle is in the green, 2 times. The needle
+  stops while Gary works out what you said.
 
 ## Trouble on board
 
@@ -116,6 +123,45 @@ back to 1. The same kind sentence only works well once, then Gary has heard it
 before. There are 21 stickers to collect, and they are saved in your browser
 together with your best flight.
 
+## Bring friends
+
+Press **Bring friends** on the first screen and send the link, or let them scan
+the code. They open it on their phones and they don't need an account. Each
+friend picks a name, a skin color, hair, a hat, something for the face and
+clothes, and then they sit down behind Gary. There are 4 seats, the camera goes
+up so that you can see all of them, and everybody sees the others come in.
+
+While you wait you can write to each other, talk by voice, and make your
+character wave, dance, jump, spin, laugh or faint. When you press one of these as
+the player, everybody does it. You still fly with your voice, and each friend
+gets a job:
+
+- **Engineer** lets the steam out of the engine. When something breaks, the
+  repair manual is on this phone too.
+- **Cabin crew** brings the passengers what they want.
+- **Navigator** gets the bugs off the radar.
+- **Gary's friend** says nice things to Gary.
+
+Every job has a bar that runs down. When all bars are high the crew works
+together, so Gary calms down, the wind pushes less and you get points. When a bar
+is nearly empty you feel it, for example the radar starts to flicker.
+
+But every phone also has a **Mischief** button. A friend picks 1 of 14 things and
+1 of 9 places, like bees on the wing or soap on the steering wheel, so there are
+126 ways to ruin your flight, and a few of them help by accident. Everybody sees
+what happened, but not who did it. The name comes out after the landing, and the
+end of the flight is about what was thrown the most and where. If nobody throws
+anything, there is another ending for that.
+
+Everybody sees the same landing and the same result card. The friends climb out
+and stand next to Gary, on the runway, on the roof of a plane in the sea or on
+the mountain, and there you can still dance, chat and look up who the saboteur
+was.
+
+When Gary asks something and you don't answer, he does what most friends voted
+for. The game works the same without friends. To try it alone, open the link in a
+second tab.
+
 ## Kinds of flights
 
 | Flight            | What is different                                       |
@@ -125,6 +171,18 @@ together with your best flight.
 | Opposite day      | Gary's left is your right, and his up is your down      |
 | Helium leak       | The plane wants to float, and Gary's voice is very high |
 | Worst day ever    | More trouble, and 2 or 3 kinds of weather at once       |
+
+## Put it online
+
+The backend is on Convex and the page is on Cloudflare. The key goes into the
+online backend one time, from your clipboard:
+
+```bash
+pbpaste | npx convex env set ASSEMBLYAI_API_KEY --prod
+```
+
+After that, `npm run deploy` sends both. Change the address in `wrangler.jsonc`
+and in `index.html` if you use your own domain.
 
 ## How it works
 
@@ -137,10 +195,18 @@ together with your best flight.
 - `public/gary/` is the voice of Gary and the pilot. AssemblyAI read every line once, and the game
   plays the files, so the voices cost nothing during a flight. The mouths follow
   the sound. After you change a line in `src/game/lines.ts`, run `npm run gary`
-  while the app is running to record it.
+  while the app is running to record it. `src/game/chatter.ts` finds out what a
+  sentence without an order is about, with lists of words, so an answer to a
+  joke is instant and free too.
 - `src/voice/echo.ts` drops Gary's own words from the transcript.
-- `src/sound/sound.ts` makes the engine, the alarm, the snoring and the other
-  sounds in code.
+- `src/voice/ear.ts` listens to how loud the microphone is and knows at once that
+  you started to talk. The words come half a second later or more, so the needle
+  of the engine stops in the green and waits for them.
+- `public/sounds/` has the noises and `public/music/` has the tunes. I made them
+  with ElevenLabs (elevenlabs.io) before the game, so the game does not call it.
+  `src/sound/sound.ts` plays them and makes the beeps in code, and
+  `src/sound/music.ts` is the band: one tune for the waiting room, one for the
+  flight and three for the end.
 - `src/game/` is the plane, Gary's panic and the landing score. The kinds of
   flights and the weather are in `src/game/modes.ts`, the repairs in
   `src/game/repairs.ts`, the trouble and the luck in `src/game/situations.ts`,
@@ -150,6 +216,28 @@ together with your best flight.
 - `convex/landings.ts` saves every landing, and the result card counts the last
   100 flights live. It also counts how often the pilot was slapped by everyone
   together.
+
+- `convex/rooms.ts` and `convex/crew.ts` are the flights with friends. A flight
+  has a code for the link and a secret key that only the player's browser has, so
+  only the player can say where the plane is. The plane goes to the phones once a
+  second in one batch (`convex/motion.ts`), and the phones draw the way in
+  between. `convex/presence.ts` knows who is still there. During the flight
+  friends can only send things from fixed lists, there are limits for each friend
+  and each flight, and old flights are deleted after 12 hours
+  (`convex/crons.ts`).
+- `convex/lobby.ts` is the waiting room. A message has at most 120 characters,
+  and only people on that flight can read it. Nothing filters bad words, so send
+  the link to people you know. The voices don't go through Convex, it only
+  introduces the browsers to each other (`src/crew/call.ts`), so people in a call
+  can find out each other's IP address. There is no relay server, so the voice
+  may not connect on some company or mobile networks. When you fly by voice you
+  don't hear your friends, because Gary would take their words as orders.
+- `src/scene/friends.ts` and `src/scene/wardrobe.ts` make the friends and what
+  they wear.
+- `src/game/crew.ts` has the jobs, the pranks and the endings, and `src/crew/` is
+  what the friends see. At the end the player's game sends the last scene
+  through Convex, and every phone draws it by itself. The 3D cockpit loads after the page, and a browser
+  without 3D shows the names.
 
 Add `?timing` to the address to see how many milliseconds pass between your word
 and the plane moving.

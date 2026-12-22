@@ -35,6 +35,8 @@ export type Repair =
       /** Middle of the green part, 0 to 1. */
       green: number;
       hits: number;
+      /** Seconds the needle still waits for the word after a voice. */
+      held: number;
     });
 export type RepairKind = Repair["kind"];
 
@@ -47,7 +49,25 @@ const SWEEP = 3.4;
 export const needle = (clock: number) =>
   0.5 - Math.cos((clock / SWEEP) * Math.PI * 2) / 2;
 
-const RULES: {
+/** Nobody can talk the moment they see green, so this many seconds are free. */
+const REACTION = 0.35;
+
+/** The last moment before `clock` when the needle was in the green, if any. */
+export function lastGreen(clock: number, green: number) {
+  let best: number | undefined;
+  for (let back = 0; back <= REACTION; back += 0.05) {
+    const at = Math.max(0, clock - back);
+    if (Math.abs(needle(at) - green) > GREEN_HALF) continue;
+    if (
+      best === undefined ||
+      Math.abs(needle(at) - green) < Math.abs(needle(best) - green)
+    )
+      best = at;
+  }
+  return best;
+}
+
+export const RULES: {
   text: string;
   answer: (wires: Color[]) => Color;
 }[] = [
@@ -83,7 +103,14 @@ function shuffled<T>(items: readonly T[], random: () => number) {
 export function newRepair(kind: RepairKind, random: () => number): Repair {
   const left = REPAIR_SECONDS;
   if (kind === "gauge")
-    return { kind, left, clock: 0, green: 0.3 + random() * 0.4, hits: 0 };
+    return {
+      kind,
+      left,
+      clock: 0,
+      green: 0.3 + random() * 0.4,
+      hits: 0,
+      held: 0,
+    };
   if (kind === "buttons") {
     const panel = shuffled(Object.keys(BUTTONS) as Button[], random);
     return {

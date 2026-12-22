@@ -6,7 +6,7 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "CONVEX_AGENT_MODE=anonymous exec npx convex dev --start 'vite --port 5173 --strictPort'"
+        "exec npx convex dev --start 'vite --port 5173 --strictPort'"
       ],
       "port": 5173
     }

@@ -31,3 +31,6 @@ dist-ssr
 !.env.example
 *.pem
 *.key
+
+# Cloudflare
+.wrangler

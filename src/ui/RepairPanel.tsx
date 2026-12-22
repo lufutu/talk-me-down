@@ -51,11 +51,13 @@ export function RepairPanel({
         "transform",
         `scaleX(${Math.max(0, now.left / REPAIR_SECONDS)})`,
       );
-      if (now.kind === "gauge")
-        hand.current?.setAttribute(
-          "transform",
-          `rotate(${angle(needle(now.clock))} 80 82)`,
-        );
+      if (now.kind !== "gauge") return;
+      hand.current?.setAttribute(
+        "transform",
+        `rotate(${angle(needle(now.clock))} 80 82)`,
+      );
+      // Fat while it waits for the word, so the player sees that Gary heard.
+      hand.current?.setAttribute("stroke-width", now.held > 0 ? "12" : "6");
     },
   }));
   const button = (text: string) => ({
@@ -159,11 +161,10 @@ export function RepairPanel({
                 stroke="var(--color-go)"
                 strokeWidth="18"
               />
-              <g ref={hand}>
+              <g ref={hand} strokeWidth="6">
                 <path
                   d="M80 82V20"
                   stroke="var(--color-hot)"
-                  strokeWidth="6"
                   strokeLinecap="round"
                 />
               </g>

@@ -10,6 +10,8 @@ import {
   part,
   seeded,
 } from "./kit.ts";
+import { SEATS } from "../game/looks.ts";
+import type { Place } from "./friends.ts";
 import { buildGary } from "./people.ts";
 import { buildCow, salmon as salmonShape } from "./animals.ts";
 import {
@@ -32,6 +34,25 @@ const DROP_BOX = 30;
 const FISH = 420;
 /** How high above the ground the plane is stuck in the mountain. */
 const STUCK = 7.4;
+/** Where friends stand after the landing, by seat: right of the plane, -z is ahead. */
+const ON_THE_GRASS: [number, number][] = [
+  [8.35, -3.8],
+  [7.7, -5.2],
+  [6.5, -6.35],
+  [5.6, -7.6],
+];
+const ON_THE_ROOF: [number, number][] = [
+  [0.7, -1.4],
+  [1.2, 3],
+  [0.7, -3.4],
+  [1, 5],
+];
+const ON_THE_LEDGE: [number, number][] = [
+  [0.2, 4.6],
+  [0.2, 0.3],
+  [0.2, 6.7],
+  [0.2, 8.8],
+];
 /** Seconds from the start of that picture until the plane hits it. */
 const HIT = 0.45;
 
@@ -623,6 +644,20 @@ export function buildWorld() {
 
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
+  /** Where the friends stand once the plane is still, next to Gary. */
+  const ground: Place[] = Array.from({ length: SEATS }, () => ({
+    at: [0, 0, 0],
+    turn: 0,
+    size: 0.83,
+  }));
+  /** From the face of a friend down to the shoes. */
+  const TALL = 3.99 * 0.83;
+  const line = (feet: number, spots: [x: number, z: number][], turn: number) =>
+    ground.forEach((place, i) => {
+      const [x, z] = spots[i];
+      place.at = [x, feet + TALL, z];
+      place.turn = turn;
+    });
 
   /** Moves the sky, sea and clouds along with the point they are seen from. */
   const follow = (x: number, z: number) => {
@@ -684,6 +719,7 @@ export function buildWorld() {
     dt: number,
     mouth: number | null,
     withCow: boolean,
+    friends: number,
   ) => {
     clock += dt;
     const stuck = outcome === "mountain";
@@ -757,6 +793,9 @@ export function buildWorld() {
     else if (stuck) gary.root.position.set(0.2, STUCK + 4.95, 2.4);
     else gary.root.position.set(10, 3.32, -2.5);
     gary.root.rotation.y = Math.PI / 2 + (stuck ? -0.45 : 0.5);
+    if (wet) line(plane.position.y + 1.03, ON_THE_ROOF, gary.root.rotation.y);
+    else if (stuck) line(STUCK + 1.63, ON_THE_LEDGE, gary.root.rotation.y);
+    else line(0, ON_THE_GRASS, gary.root.rotation.y);
     gary.update(dt, {
       panic: 12,
       roll: Math.sin(clock * 5) * 0.2,
@@ -770,7 +809,8 @@ export function buildWorld() {
       helium: false,
     });
 
-    const near = camera.aspect < 0.9 ? 1.5 : 1;
+    const tall = camera.aspect < 0.9;
+    const near = (tall ? 1.5 : 1) * (friends ? (stuck ? 1.32 : 1.18) : 1);
     // Look at a stuck plane from behind, because its nose is in the rock
     const orbit = (stuck ? 0.56 : -0.62) + Math.sin(clock * 0.12) * 0.09;
     const far = (stuck ? 28 : 23) * near;
@@ -784,7 +824,32 @@ export function buildWorld() {
       since < 2.4 ? plane.position.clone().lerp(stop, slide) : stop.clone();
     // Leave room for the ledge with the cow
     if (stuck) aim.addScaledVector(right, 4).addScaledVector(forward, 4);
-    camera.lookAt(aim.x, 2.9 + lift + shiver * 0.35, aim.z);
+    aim.y = 2.9 + lift + shiver * 0.35;
+    if (tall && friends) {
+      // A phone has room for the people or for the plane, not for both
+      const all = [
+        gary.root.position,
+        ...ground.slice(0, friends).map(({ at }) => new THREE.Vector3(...at)),
+      ];
+      const middle = all
+        .reduce((sum, at) => sum.add(at), new THREE.Vector3())
+        .divideScalar(all.length);
+      const group = stop
+        .clone()
+        .addScaledVector(right, middle.x)
+        .addScaledVector(forward, -middle.z)
+        .setY(middle.y - 1.4);
+      const away = 19 + friends * 2.8;
+      const close = group
+        .clone()
+        .addScaledVector(forward, -Math.sin(orbit) * away)
+        .addScaledVector(right, Math.cos(orbit) * away)
+        .setY(group.y + away * 0.2);
+      const go = THREE.MathUtils.smoothstep(since, 2.1, 3.1);
+      camera.position.lerp(close, go);
+      aim.lerp(group, go);
+    }
+    camera.lookAt(aim);
     standRainbow(camera);
     saucer.visible = false;
     // The cow comes to look at what landed on its runway
@@ -794,6 +859,8 @@ export function buildWorld() {
       live(clock);
       // On the mountain it stands on the ledge and looks down
       if (stuck) root.position.set(6.4, STUCK + 1.95, -8.6);
+      // Friends stand where it would like to stand
+      else if (friends) root.position.set(4.1, 0, -9.4);
       else root.position.set(8.6, 0, -5.2);
       root.rotation.y = stuck ? 0.5 : 1.75;
     }
@@ -810,5 +877,16 @@ export function buildWorld() {
     follow(stop.x, stop.z);
   };
 
-  return { scene, lookFromCockpit, showArrival, wear, rainOn, strike, visit };
+  return {
+    scene,
+    /** Moves with the plane that has landed. */
+    stage,
+    ground,
+    lookFromCockpit,
+    showArrival,
+    wear,
+    rainOn,
+    strike,
+    visit,
+  };
 }

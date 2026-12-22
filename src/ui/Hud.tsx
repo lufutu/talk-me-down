@@ -1,12 +1,20 @@
 import {
   AirplaneLandingIcon,
   MountainsIcon,
+  MusicNotesIcon,
   SpeakerHighIcon,
   SpeakerSlashIcon,
   SpeedometerIcon,
 } from "@phosphor-icons/react";
-import { useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { MOUNTAIN, type Plane } from "../game/plane.ts";
+import type { Sound } from "../sound/sound.ts";
 
 export type DialsHandle = { draw: (plane: Plane) => void };
 
@@ -109,27 +117,46 @@ export function Timer({ seconds }: { seconds: number }) {
   );
 }
 
-export function Mute({
-  muted,
-  onToggle,
-}: {
-  muted: boolean;
-  onToggle: () => void;
-}) {
+/** One button for everything you hear, and one for the music alone. */
+export function SoundButtons({ sound }: { sound: Sound }) {
+  const [muted, setMuted] = useState(sound.muted);
+  const [silent, setSilent] = useState(sound.music.off);
+  const look =
+    "pointer-events-auto relative grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-paper";
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label="Sound"
-      aria-pressed={!muted}
-      className="pointer-events-auto grid size-11 place-items-center rounded-2xl bg-ink text-paper"
-    >
-      {muted ? (
-        <SpeakerSlashIcon weight="fill" className="size-6" />
-      ) : (
-        <SpeakerHighIcon weight="fill" className="size-6" />
-      )}
-    </button>
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          sound.mute(!muted);
+          setMuted(!muted);
+        }}
+        aria-label="Sound"
+        aria-pressed={!muted}
+        className={look}
+      >
+        {muted ? (
+          <SpeakerSlashIcon weight="fill" className="size-6" />
+        ) : (
+          <SpeakerHighIcon weight="fill" className="size-6" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          sound.music.turn(!silent);
+          setSilent(!silent);
+        }}
+        aria-label="Music"
+        aria-pressed={!silent}
+        className={look}
+      >
+        <MusicNotesIcon weight="fill" className="size-6" />
+        {silent && (
+          <span className="absolute h-1 w-8 rotate-45 rounded-full bg-paper ring-2 ring-ink" />
+        )}
+      </button>
+    </div>
   );
 }
 

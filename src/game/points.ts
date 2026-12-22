@@ -3,13 +3,14 @@ import type { Result } from "./landing.ts";
 
 /** What a flight can earn points with, as shown on the result card. */
 export type Reason =
-  "line" | "finds" | "trouble" | "repairs" | "style" | "landing";
+  "line" | "finds" | "trouble" | "repairs" | "style" | "crew" | "landing";
 export const REASONS: Record<Reason, string> = {
   line: "Staying on the line",
   finds: "Things caught",
   trouble: "Trouble handled",
   repairs: "Repairs",
   style: "Style",
+  crew: "Working together",
   landing: "Landing",
 };
 export type Tally = Record<Reason, number>;
@@ -19,6 +20,7 @@ export const newTally = (): Tally => ({
   trouble: 0,
   repairs: 0,
   style: 0,
+  crew: 0,
   landing: 0,
 });
 

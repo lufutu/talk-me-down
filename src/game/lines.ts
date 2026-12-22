@@ -259,6 +259,135 @@ export const LINES = {
   in_cell: ["It's a washing machine in here!"],
   close_call: ["That was CLOSE! My hat has a haircut!"],
   lucky: ["That should have gone SO wrong!"],
+
+  // Answers to things that are not orders. chatter.ts picks them.
+  chat_hello: [
+    "Hello! Hi! Yes! I'm in the FRONT now!",
+    "Hi! Is this the pilot school?! I'm early!",
+  ],
+  chat_name: [
+    "Gary! I'm Gary! It says so on my peanuts!",
+    "GARY! Like my father! And his boat! It sank!",
+  ],
+  chat_how_are_you: [
+    "How AM I?! I'm flying a PLANE!",
+    "Sweaty! Thank you for asking!",
+  ],
+  chat_age: ["Forty six! I was forty five when we took off!"],
+  chat_home: [
+    "I'm from row 23! Window seat! I miss it so much!",
+    "Home?! I'd love to! Which way is it?!",
+  ],
+  chat_job: ["I sell carpets! Carpets do NOT fly! I checked!"],
+  chat_wife: [
+    "My wife thinks I'm at the hotel buffet!",
+    "Married! Eleven years! She told me to take the TRAIN!",
+  ],
+  chat_mom: [
+    "Don't tell my mom! She thinks I took the bus!",
+    "My mom says I'm a very gifted passenger!",
+  ],
+  chat_love: [
+    "I'm MARRIED! Also, thank you! Nobody ever says that!",
+    "Buy me a carpet first!",
+  ],
+  chat_rude: [
+    "That's very RUDE! I'm telling the captain about you!",
+    "Say that to my FACE! Come here and say it!",
+    "I have FEELINGS! And a whole airplane!",
+  ],
+  chat_swear: [
+    "There are CHILDREN in row 4! They're writing it in a book!",
+    "Is THAT how they talk in the tower?!",
+  ],
+  chat_fired: ["You can't fire me! I don't even WORK here!"],
+  chat_die: [
+    "Can we NOT use that word in an airplane?!",
+    "I can't! I have a dentist appointment on Monday!",
+  ],
+  chat_food: [
+    "Don't talk about food! I had two peanuts today! TWO!",
+    "Is there a drive through on this runway?!",
+  ],
+  chat_drink: [
+    "Yes please! A big one! With a tiny umbrella!",
+    "The coffee is on the CEILING! I can't reach it!",
+  ],
+  chat_carpet: [
+    "You want a carpet?! Twenty percent off! Thirty if I live!",
+    "Finally! A customer! Wool or silk?!",
+  ],
+  chat_money: [
+    "I have eleven dollars and a coupon!",
+    "Nobody is paying me for this! Are they paying YOU?!",
+  ],
+  chat_joke: [
+    "Knock knock! Who's there?! The GROUND!",
+    "A carpet seller flies a plane! That's it! That's my LIFE!",
+  ],
+  chat_music: [
+    "La la LAAA! Sorry! That's my panic voice!",
+    "I only know one! It's about carpets! It's very long!",
+  ],
+  chat_toilet: [
+    "I already went! Don't ask where!",
+    "Row 9 has been in there since takeoff!",
+  ],
+  chat_animal: [
+    "I have a cat! He would be better at this!",
+    "WHAT animal?! Is it on the PLANE?!",
+  ],
+  chat_noise: ["Who let an animal into the tower?!"],
+  chat_weather: [
+    "It's mostly sky! With some more sky behind it!",
+    "There's weather on ALL the windows!",
+  ],
+  chat_pilot: [
+    "Him?! He's drooling on the expensive buttons!",
+    "The captain says zzzz! What does zzzz mean?!",
+  ],
+  chat_plane: [
+    "It's my first plane! I usually take the bus!",
+    "There are four hundred buttons! One of them has GUM on it!",
+  ],
+  chat_time: ["It's half past HELP!", "I don't know! My watch is screaming!"],
+  chat_secret: ["I took the peanuts! All of them! It was ME!"],
+  chat_life: [
+    "I'll think about it! If there's time! IS there time?!",
+    "I asked everybody in the sky! Nobody picked up the phone!",
+  ],
+  chat_monster: ["WHERE?! Is it behind me?! Don't tell me! TELL ME!"],
+  chat_sport: ["I was a goalkeeper once! I closed my eyes then too!"],
+  chat_robot: ["I'm not a robot! Robots don't sweat this much!"],
+  chat_sorry: ["It's OK! I forgive you! Ask me again on the ground!"],
+  chat_thanks: ["You're welcome! What did I do?!"],
+  chat_bye: ["NO! Don't hang up! Who else would I scream at?!"],
+  chat_sleep: ["NO! We already have ONE sleeping person!"],
+  chat_laugh: ["Why are you LAUGHING?! What did you see?!"],
+  chat_blah: ["Is that a secret code?! Blah WHAT?! BLAH WHAT?!"],
+  chat_scream: ["AAAAAAH! Why are we SCREAMING?!"],
+  chat_test: ["One two three! I can count too!"],
+  chat_help: ["That's MY line! I'm the one who needs help!"],
+  chat_yes: ["Yes WHAT?! What did I just agree to?!"],
+  chat_no: ["NO?! What do you mean, NO?!"],
+  chat_who: ["WHO?! Is somebody else in here?!"],
+  chat_where: ["I see a cloud! It's next to another cloud! Does that help?!"],
+  chat_when: ["When?! I was hoping YOU would know that!"],
+  chat_why: ["Why?! I ask myself that all day!"],
+  chat_how: ["How?! You're the expert! I sell CARPETS!"],
+  chat_what: [
+    "What?! Is that a trick question?!",
+    "I don't know! Ask me something about carpets!",
+  ],
+  chat_maybe: [
+    "Yes! No! Can I call a friend?!",
+    "Do I win something if I say yes?!",
+  ],
+  chat_you: [
+    "That's very interesting! I'm in a PLANE!",
+    "And you tell me this NOW?!",
+    "Tell me later! When I'm ALIVE!",
+  ],
 } satisfies Record<string, string[]>;
 
 export type LineKey = keyof typeof LINES;

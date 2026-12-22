@@ -14,6 +14,7 @@ import {
   tube,
   vinyl,
 } from "./kit.ts";
+import { PAIRS, ROW, type Place } from "./friends.ts";
 import { buildGary, buildPilot, type Mood, type PilotMood } from "./people.ts";
 import { buildProps } from "./props.ts";
 import type { Sky } from "./skies.ts";
@@ -97,6 +98,22 @@ function buildDoor() {
     true,
   );
   return [
+    // Somebody's suitcase between the seats. Visitors like to stand on it.
+    mesh(
+      join([
+        part(box(0.5, 1.5, 0.46, 0.09), "#ff8a1f", [0.1, -1.05, -0.45]),
+        ...[-0.13, 0.13].flatMap((x) => [
+          part(box(0.07, 1.52, 0.48, 0.03), "#c9520c", [0.1 + x, -1.05, -0.45]),
+          part(box(0.09, 0.1, 0.03, 0.012), "#e0b04a", [0.1 + x, -0.55, -0.2]),
+        ]),
+        part(
+          new THREE.TorusGeometry(0.075, 0.02, 10, 20),
+          "#f2c14a",
+          [0.1, -0.72, -0.215],
+        ),
+      ]),
+      painted({ roughness: 0.55 }),
+    ),
     mesh(
       join([
         part(box(1.62, 3.9, 0.08, 0.04), COLORS.doorDark, [0.1, -0.72, -2.28]),
@@ -123,23 +140,131 @@ function buildDoor() {
       new THREE.MeshStandardMaterial({ map: sign, roughness: 0.7 }),
       [0.1, 0.62, -2.155],
     ),
-    // Somebody's suitcase between the seats. Visitors like to stand on it.
-    mesh(
-      join([
-        part(box(0.5, 1.5, 0.46, 0.09), "#ff8a1f", [0.1, -1.05, -0.45]),
-        ...[-0.13, 0.13].flatMap((x) => [
-          part(box(0.07, 1.52, 0.48, 0.03), "#c9520c", [0.1 + x, -1.05, -0.45]),
-          part(box(0.09, 0.1, 0.03, 0.012), "#e0b04a", [0.1 + x, -0.55, -0.2]),
-        ]),
-        part(
-          new THREE.TorusGeometry(0.075, 0.02, 10, 20),
-          "#f2c14a",
-          [0.1, -0.72, -0.215],
-        ),
-      ]),
-      painted({ roughness: 0.55 }),
-    ),
   ];
+}
+
+/** The place behind the pilots, higher at the back so that all can see. */
+function buildCabin(paint: {
+  wall: THREE.Material;
+  wallDark: THREE.Material;
+  trim: THREE.Material;
+  seat: THREE.Material;
+}) {
+  const { wall, wallDark, trim, seat } = paint;
+  const cabin = new THREE.Group();
+  cabin.add(
+    mesh(arch(2.6, 0.95, 4.4, 1.3, 0.2, 10), wall, [0, 0, -5.4]),
+    mesh(new THREE.PlaneGeometry(6, 8), wallDark, [0, 1, -5.2]),
+    ...[-0.9, 0.9].map((x) =>
+      mesh(box(0.3, 0.06, 6, 0.03), trim, [x, 4.36, -1.5]),
+    ),
+  );
+  for (const side of [-1, 1]) {
+    // The wall goes on, with two round windows
+    const shape = new THREE.Shape();
+    roundedRect(shape, -5.3, -2.4, -2.5, 1.4, 0.05);
+    for (const z of [-3.2, -4.5]) {
+      const hole = new THREE.Path();
+      hole.absellipse(z, 0.62, 0.36, 0.44, 0, Math.PI * 2, false, 0);
+      shape.holes.push(hole);
+      cabin.add(
+        mesh(
+          new THREE.TorusGeometry(0.4, 0.05, 12, 40),
+          trim,
+          [side * 2.57, 0.62, z],
+          [0, Math.PI / 2, 0],
+          [0.92, 1.12, 1],
+        ),
+      );
+    }
+    cabin.add(
+      mesh(
+        new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }),
+        wall,
+        [side * 2.62 + (side > 0 ? 0 : 0.12), 0, 0],
+        [0, -Math.PI / 2, 0],
+      ),
+    );
+  }
+  // Lockers over the heads, one of them does not close any more
+  const LOCKERS = 5;
+  cabin.add(
+    mesh(
+      join(
+        [-1, 1].flatMap((side) => [
+          ...Array.from({ length: LOCKERS }, (_, i) => {
+            const z = -4.3 + i * 1.42;
+            const loose = side < 0 && i === 2;
+            return [
+              part(
+                box(0.8, 0.72, 1.36, 0.16),
+                "#ffffff",
+                [side * 2.32, 2.62, z],
+                [0, 0, side * (loose ? 0.32 : 0.14)],
+              ),
+              part(
+                box(0.05, 0.09, 0.34, 0.02),
+                "#23298c",
+                [side * (loose ? 1.99 : 1.93), loose ? 2.42 : 2.5, z],
+                [0, 0, side * 0.14],
+              ),
+            ];
+          }).flat(),
+          // A painted stripe under them
+          part(box(0.04, 0.16, 9.6, 0.015), "#ffd23f", [side * 2.6, 1.9, -0.6]),
+          part(box(0.04, 0.07, 9.6, 0.015), "#2f86f6", [
+            side * 2.6,
+            1.74,
+            -0.6,
+          ]),
+        ]),
+      ),
+      painted({ roughness: 0.6 }),
+    ),
+  );
+  const chair = join([
+    part(
+      box(1.14, 1.95, 0.32, 0.16),
+      "#ffffff",
+      [0, -1.35, -0.42],
+      [-0.06, 0, 0],
+    ),
+    part(
+      box(0.8, 0.56, 0.28, 0.13),
+      "#ffffff",
+      [0, -0.05, -0.5],
+      [-0.04, 0, 0],
+    ),
+    part(box(1.14, 0.34, 1.05, 0.14), "#ffffff", [0, -2.36, 0.1]),
+    ...[-1, 1].map((s) =>
+      part(box(0.17, 0.2, 0.95, 0.08), "#ffffff", [s * 0.63, -1.75, 0.08]),
+    ),
+  ]);
+  const seats = (places: Place[], floors: [number, number, number][]) => {
+    const group = new THREE.Group();
+    for (const { at, turn, size } of places)
+      group.add(mesh(chair, seat, at, [0, turn, 0], [size, size, size]));
+    // A step under each row
+    for (const [high, from, to] of floors)
+      group.add(
+        mesh(box(5.3, high + 2.4, to - from, 0.04), wallDark, [
+          0,
+          (high - 2.4) / 2,
+          (from + to) / 2,
+        ]),
+        mesh(box(5.3, 0.08, 0.1, 0.03), trim, [0, high, to]),
+      );
+    cabin.add(group);
+    return group;
+  };
+  return {
+    cabin,
+    row: seats(ROW, [[-1.4, -5.2, -1.3]]),
+    pairs: seats(PAIRS, [
+      [-1.45, -5.2, -1.3],
+      [0.05, -5.2, -2.9],
+    ]),
+  };
 }
 
 /** What lies on top of the dashboard. */
@@ -350,13 +475,22 @@ export function buildCockpit() {
     scene.add(mesh(rim, trim, [side * 2.55, 0, 0], [0, -Math.PI / 2, 0]));
     scene.add(mesh(box(0.22, 0.12, 6, 0.05), trim, [side * 2.5, -1.12, 1]));
   }
-  scene.add(mesh(arch(2.6, 0.95, 1.82, 0.9, 0.2, 7), wall, [0, 0, -2.4]));
-  scene.add(mesh(arch(1.95, -2.4, 1.55, 0.95, 0.9, 0.16), wall, [0, 0, -1.75]));
-  scene.add(mesh(new THREE.PlaneGeometry(5.6, 5), wallDark, [0, 0, -2.3]));
-  scene.add(...buildDoor());
+  const [suitcase, ...door] = buildDoor();
+  scene.add(suitcase);
+  // Closed behind the pilots, for a flight without friends
+  const shut = new THREE.Group();
+  shut.add(
+    mesh(arch(2.6, 0.95, 1.82, 0.9, 0.2, 7), wall, [0, 0, -2.4]),
+    mesh(arch(1.95, -2.4, 1.55, 0.95, 0.9, 0.16), wall, [0, 0, -1.75]),
+    mesh(new THREE.PlaneGeometry(5.6, 5), wallDark, [0, 0, -2.3]),
+    mesh(box(1.5, 0.06, 2.4, 0.03), trim, [0, 1.795, 0.2]),
+    ...door,
+  );
+  const { cabin, row, pairs } = buildCabin({ wall, wallDark, trim, seat });
+  cabin.visible = false;
+  scene.add(shut, cabin);
   // Floor, so that the sea does not show between the seats
   scene.add(mesh(box(5.4, 0.1, 4, 0.03), wallDark, [0, -2.3, -0.5]));
-  scene.add(mesh(box(1.5, 0.06, 2.4, 0.03), trim, [0, 1.795, 0.2]));
 
   for (const x of [-1.08, 1.28]) {
     scene.add(
@@ -698,5 +832,17 @@ export function buildCockpit() {
       );
     }
   };
-  return { scene, update, spray };
+  /** Opens the back of the plane for friends. */
+  const open = (friends: boolean, tall: boolean) => {
+    if (cabin.visible !== friends) {
+      cabin.visible = friends;
+      shut.visible = !friends;
+      hole.position.y = friends ? 4.1 : 1.46;
+      sun.shadow.camera.top = friends ? 5 : 3;
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    row.visible = !tall;
+    pairs.visible = tall;
+  };
+  return { scene, update, spray, open };
 }

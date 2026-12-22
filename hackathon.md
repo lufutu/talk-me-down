@@ -3,21 +3,21 @@
 - **Project:** Talk Me Down
 - **Event:** Build Break
 - **What it does:** A browser game where you are air traffic control and use your voice to help Gary, a scared passenger who takes every word literally, land a plane in 3 minutes while the pilot sleeps.
-- **Live app:** not deployed
-- **Repo:** none
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
-- **Components:** @convex-dev/rate-limiter
+- **Live app:** https://talkmedown.lufutu.com
+- **Repo:** https://github.com/lufutu/talk-me-down
+- **Frontend:** Cloudflare Workers static assets
+- **Convex deployment:** exciting-reindeer-462 (production)
+- **Components:** @convex-dev/rate-limiter, @convex-dev/presence, @convex-dev/batched-replay
 - **Partner stack:** convex, assemblyai
-- **Convex features:** schema, tables, indexes, queries, mutations, internal mutations, actions, internal actions, realtime queries, typed environment variables
+- **Convex features:** schema, tables, indexes, queries, mutations, internal mutations, actions, internal actions, realtime queries, cron jobs, scheduled functions, typed environment variables
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T02:22:39Z
-- **Last updated:** 2026-12-22T07:49:41Z
+- **Last updated:** 2026-12-22T11:35:51Z
 
 ## Partner evidence
 
-- **Convex:** landings, slaps and reaction times saved with mutations and counted with live queries, an action that gets speech tokens, session limits (`convex/schema.ts`, `convex/landings.ts`, `convex/reactions.ts`, `convex/voice.ts`, `convex/limits.ts`)
+- **Convex:** flights with friends on their phones, with live jobs, pranks, votes and the plane on the radar (`convex/rooms.ts`, `convex/crew.ts`, `convex/motion.ts`, `convex/presence.ts`), a waiting room with looks, chat and the setup of voice calls (`convex/lobby.ts`), landings, slaps and reaction times saved with mutations and counted with live queries, an action that gets speech tokens, session limits (`convex/schema.ts`, `convex/landings.ts`, `convex/reactions.ts`, `convex/voice.ts`, `convex/limits.ts`)
 - **AssemblyAI:** streaming speech to text from the browser with a short-lived token, and text to speech for the recorded voices of Gary and the pilot (`convex/voice.ts`, `src/voice/listen.ts`, `convex/gary.ts`, `scripts/gary.ts`)
 
 ## Log
@@ -236,3 +236,101 @@ a real phone. No Convex feature changed in this step (`index.html`,
 `src/loading.ts`, `src/start.tsx`, `src/ui/Calling.tsx`, `src/voice/listen.ts`,
 `src/scene/kit.ts`, `src/scene/cockpit.ts`, `src/scene/world.ts`,
 `src/index.css`, `art/title/`).
+
+### 2026-12-22 - working tree, friends come along
+You can now send a link to friends, and they join your flight on their phones.
+You still talk to Gary, and each friend has a job: the engine, the passengers,
+the radar or Gary himself. When everybody does their job the flight gets easier.
+But every phone also has a mischief button with 14 things and 9 places, so there
+are 126 pranks, and nobody knows who did it until the plane is down. The ending
+is made from how the plane landed, what was thrown the most and where. Friends
+also vote on what Gary does when the player says nothing.
+
+This is the first part of the game where Convex connects people while they play.
+Every tap is a mutation, the player's game sees it with a live query, and the
+plane goes back to the phones in batches of one second. A script flew 60 flights
+of each kind. With a crew that works together it landed on the runway 59 times,
+with one saboteur 51 times, and when everybody only throws things 4 times.
+
+I tried it with the player and 2 friends in 3 browser tabs on one computer: the
+jobs, a prank, a vote, a repair and the list of who did what. I have not tried it
+on real phones or over the internet yet, and nobody has played it with real
+friends. Convex features: 5 new tables, indexes, queries, mutations, internal
+mutation, cron job, scheduler, components for presence, batched replay and rate
+limits (`convex/schema.ts`, `convex/rooms.ts`, `convex/crew.ts`,
+`convex/motion.ts`, `convex/presence.ts`, `convex/crons.ts`, `convex/limits.ts`,
+`src/game/crew.ts`, `src/crew/`).
+
+### 2026-12-22 - working tree, a waiting room
+Friends had an empty page while they waited. Now each one picks a name and a
+look first, and then sits down behind Gary and the pilot. There are 4 seats, and
+every new friend shows up on all screens at once. With friends on board the back
+of the plane is open and the camera is higher, so everybody can be seen. While they wait
+they can chat, talk by voice and make their character wave, dance, jump, spin,
+laugh or faint. The friends also stay in their seats during the flight, and they
+throw their arms up when Gary panics.
+
+The looks, the messages and the moves are rows in Convex, and every screen reads
+them with live queries. The voice goes from browser to browser, and Convex only
+carries the messages that connect them.
+
+I tried it with the player and 1 friend in 2 browser tabs and 4 pretend friends
+from a script, on phone and computer sizes: a full plane, a taken name, messages
+that are too long or too many, and wrong keys. The voice call connected between
+the 2 tabs with a test tone, not with a real microphone. I have not tried it on
+real phones or between 2 networks yet. Convex features: 3 new tables, indexes,
+queries, mutations, scheduled deletes, rate limits (`convex/schema.ts`,
+`convex/lobby.ts`, `convex/crew.ts`, `convex/rooms.ts`, `convex/limits.ts`,
+`src/crew/`, `src/scene/friends.ts`, `src/scene/wardrobe.ts`).
+
+### 2026-12-22 - working tree, sounds, music and "hit it"
+The engine repair did not work by voice. You say "hit it" when the needle is in
+the green, but the words come back 0.5 to 1 second later, and the word times
+from the speech service were up to 1 second wrong in my test, so the hit was
+judged at the wrong place. Now the browser listens to how loud the microphone
+is, and the needle stops in the green when you start to talk and waits for the
+word. I also tell AssemblyAI what kind of orders to expect, which helped with a
+strong accent. In the real game with the real AssemblyAI service and a computer
+voice, the needle stopped after less than 0.1 seconds, and 8 of 9 shouts were a
+hit. The other one was heard as "Peep peep", so now any words count while the
+needle waits. The words themselves are not faster, a turn still takes 0.5 to 1
+second, and longer when Gary talks at the same time. I have not tested the fix
+with a real person yet.
+
+The game also has 58 recorded noises now, music for the waiting room and the
+flight, and three tunes for a good, a messy and a bad ending. The flight music
+gets faster in the last 45 seconds and quieter when Gary talks. I made the files
+with ElevenLabs, the game only plays them. No Convex feature changed in this step
+(`src/voice/ear.ts`, `src/voice/listen.ts`, `src/game/game.ts`,
+`src/game/repairs.ts`, `src/sound/`, `public/sounds/`, `public/music/`).
+
+### 2026-12-22 - working tree, small talk and one ending for everybody
+When I said something silly Gary answered with a random confused line, and
+"tell me a joke" got no answer at all. Now the game finds out what a sentence is
+about from lists of words, and Gary has 78 new recorded lines for about 50
+topics, like his name, pizza, insults or the meaning of life. No AI model
+answers here, because the free AssemblyAI credit does not pay for language
+models. I also fixed some false orders: "I left my keys at home" does not turn
+the plane left any more. I tested 8 sentences with the real AssemblyAI service
+and a computer voice, 7 silly ones and one order, and Gary reacted to all 8 the
+right way.
+
+The end of a flight looked different for each person: the player saw the plane
+in the sea with Gary alone, and the friends saw a small card over the cockpit.
+Now the player's game sends the last scene and the numbers to Convex, and all
+screens show the same landing, the same title and the same card, with all
+friends next to Gary. They can still move and chat there. I checked the runway,
+the grass, the sea and the mountain with the player, 1 friend in a second tab and
+3 pretend friends from a script, on computer and phone sizes. I have not tried it
+with real people on real phones yet. Convex features: a bigger schema, mutation,
+realtime query (`src/game/chatter.ts`, `src/game/lines.ts`, `convex/schema.ts`,
+`convex/rooms.ts`, `src/crew/Host.tsx`, `src/crew/Cabin.tsx`,
+`src/ui/ResultCard.tsx`, `src/scene/world.ts`).
+
+### 2026-12-22 - online
+The game is online at https://talkmedown.lufutu.com. The backend runs on a Convex
+production deployment and the page is on Cloudflare, on a subdomain of my own
+site. The key for AssemblyAI is an environment variable in Convex, it is not in
+the page or in this repo. Before I made the repo public I searched all files and
+the Git history for keys and private data. No Convex feature changed in this step
+(`wrangler.jsonc`, `public/_headers`, `index.html`, `package.json`).

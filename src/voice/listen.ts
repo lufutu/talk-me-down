@@ -1,7 +1,11 @@
 import { TurnTracker, type Heard } from "./commands.ts";
+import { Ear } from "./ear.ts";
 
 const SAMPLE_RATE = 16_000;
 const MODEL = "assemblyai-stt-3-7-realtime-agent";
+/** Tells the speech service what to expect. It helps most with accents. */
+const ABOUT =
+  "A player on a radio shouts short orders in English to Gary, who flies a plane: hit it, turn left, turn right, pull up, push down, slap him, cut the red wire, press the duck.";
 
 export type Order = Heard & {
   /** performance.now() when the word that completed the order ended. */
@@ -23,6 +27,8 @@ type Handlers = {
   onStep: (step: CallStep) => void;
   onReady: (maxSeconds: number) => void;
   onLevel: (peak: number) => void;
+  /** Somebody started to talk. Comes long before the words. */
+  onVoice?: () => void;
   onTranscript: (text: string, final: boolean) => void;
   onOrder: (order: Order) => void;
   /** Finds the words that came from the game's own speaker. */
@@ -100,6 +106,7 @@ export function listen(
       sample_rate: String(SAMPLE_RATE),
       mode: "min_latency",
       language_codes: JSON.stringify(["en"]),
+      prompt: ABOUT,
     });
     socket = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?${query}`);
     socket.binaryType = "arraybuffer";
@@ -107,6 +114,7 @@ export function listen(
     // Word times count from the first sample sent, so note when it was spoken.
     let audioStart = 0;
     const tracker = new TurnTracker();
+    const ear = new Ear();
 
     socket.onmessage = ({ data }) => {
       const now = performance.now();
@@ -164,6 +172,7 @@ export function listen(
     worklet.port.onmessage = ({ data }) => {
       const { pcm, peak } = data as { pcm: ArrayBuffer; peak: number };
       handlers.onLevel(peak);
+      if (ear.hear(peak)) handlers.onVoice?.();
       if (socket?.readyState !== WebSocket.OPEN) return;
       if (!audioStart) {
         const blockMs = (pcm.byteLength / 2 / SAMPLE_RATE) * 1000;
