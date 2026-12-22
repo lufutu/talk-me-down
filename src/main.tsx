@@ -1,9 +1,10 @@
 import "./index.css";
 import { fail, load } from "./loading.ts";
+import { report } from "./report.ts";
 
 const game = import("./start.tsx").then(({ start }) => start());
 game.catch((error: unknown) => {
-  console.error(error);
+  report("start", error);
   fail("The game did not arrive. Is the internet asleep too?");
 });
 void load(game);

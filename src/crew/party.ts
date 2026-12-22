@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api } from "../../convex/_generated/api";
 import { EMOTES, type Emote } from "../game/looks.ts";
+import { report } from "../report.ts";
 import type { Cast } from "../scene/friends.ts";
 import type { Sound } from "../sound/sound.ts";
 import { Call } from "./call.ts";
@@ -74,7 +75,9 @@ export function useParty(
     for (const signal of inbox ?? []) {
       if (read.current.has(signal.id)) continue;
       read.current.add(signal.id);
-      void call?.receive(signal).catch(console.warn);
+      void call
+        ?.receive(signal)
+        .catch((error: unknown) => report("call", error));
     }
   }, [call, inbox]);
   useEffect(() => {
@@ -99,7 +102,8 @@ export function useParty(
       setCall(next);
       await tellCall({ code, key, session: next.session, muted: false });
     } catch (error) {
-      console.warn(error);
+      // No microphone, or "no" to it, is an answer and not an error.
+      if (!(error instanceof DOMException)) report("call", error);
       setProblem(
         error instanceof DOMException && error.name === "NotFoundError"
           ? "There is no microphone."

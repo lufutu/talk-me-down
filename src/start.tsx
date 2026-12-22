@@ -3,10 +3,11 @@ import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { codeHere } from "./crew/room.ts";
 import { fail } from "./loading.ts";
+import { report } from "./report.ts";
 
 /** Without 3D there is no game, and a white page explains nothing. */
 const sorry = (error: unknown) => {
-  console.error(error);
+  report("scene", error);
   fail(
     /webgl/i.test(String(error))
       ? "Your browser cannot draw 3D right now. Another browser may work."

@@ -45,9 +45,10 @@ import { Gains, Score, type GainsHandle } from "./ui/Score";
 import { SituationCard } from "./ui/SituationCard";
 import { Timing, type Reaction } from "./ui/Timing";
 import { Title, type Choice } from "./ui/Title";
+import { report } from "./report";
 import { isFixing, isPicking, parseCommands } from "./voice/commands";
 import { Echo } from "./voice/echo";
-import { listen, type CallStep, type Order } from "./voice/listen";
+import { BLOCKED, listen, type CallStep, type Order } from "./voice/listen";
 
 type Phase = "title" | "connecting" | "flying" | "over";
 
@@ -419,6 +420,7 @@ export default function App() {
           turnHadOrder.current = false;
         },
         onEnd: (message) => {
+          if (message && message !== BLOCKED) report("voice", message);
           hangUp.current = null;
           if (phaseNow.current === "connecting") {
             setPhase("title");

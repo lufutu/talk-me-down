@@ -28,6 +28,7 @@ import {
 } from "../game/repairs.ts";
 import { SITUATIONS } from "../game/situations.ts";
 import { drawn } from "../loading.ts";
+import { report } from "../report.ts";
 import type { Cast } from "../scene/friends.ts";
 import { useArrivals, useTaps } from "../sound/hooks.ts";
 import { Sound } from "../sound/sound.ts";
@@ -267,7 +268,7 @@ class Safe extends Component<{ names: string[]; children: ReactNode }> {
     return { broken: true };
   }
   componentDidCatch(error: unknown) {
-    console.warn(error);
+    report("scene", error);
     drawn();
   }
   render() {

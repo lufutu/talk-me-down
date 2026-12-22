@@ -7,6 +7,7 @@ import type { Job, Place, Thing } from "../game/crew.ts";
 import type { Game } from "../game/game.ts";
 import type { Result } from "../game/landing.ts";
 import { RULES } from "../game/repairs.ts";
+import { report } from "../report.ts";
 import type { Board, Member, Room } from "./room.ts";
 
 /** Milliseconds between two looks at the game. */
@@ -131,7 +132,7 @@ export function Host({
     room: code,
     stream: hostKey,
     flushMs: 1000,
-    onError: (error) => console.warn(error),
+    onError: (error) => report("crew", error),
   });
 
   const here = (members ?? []).filter(({ name }) =>

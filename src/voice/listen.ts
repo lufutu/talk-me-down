@@ -20,6 +20,9 @@ export type Order = Heard & {
 export type CallStep = "microphone" | "line";
 /** Milliseconds before a line that does not open is given up. */
 const PATIENCE = 15_000;
+/** The answer "no" of a player, which is not an error. */
+export const BLOCKED =
+  "The microphone is blocked. Allow it in your browser, or type instead.";
 
 export type Session = { token: string; maxSeconds: number };
 
@@ -189,7 +192,7 @@ export function listen(
       error instanceof DOMException && error.name === "NotAllowedError";
     end(
       refused
-        ? "The microphone is blocked. Allow it in your browser, or type instead."
+        ? BLOCKED
         : error instanceof Error
           ? error.message
           : String(error),

@@ -1,3 +1,4 @@
+import { report } from "../report.ts";
 /** Finds a way between two homes. It never hears what they say. */
 const HELP: RTCConfiguration = {
   iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
@@ -93,6 +94,7 @@ export class Call {
       if (this.#peers.get(other)?.line !== line) return;
       if (this.#calls(other) && tries < AGAIN)
         void this.#ring(other, tries + 1);
+      else report("call", "Two friends could not hear each other.");
     });
     return line;
   }
@@ -122,7 +124,8 @@ export class Call {
       if (!others.includes(known)) this.#close(known);
     for (const other of others)
       if (other !== this.session && !this.#peers.has(other))
-        if (this.#calls(other)) void this.#ring(other).catch(console.warn);
+        if (this.#calls(other))
+          void this.#ring(other).catch((error) => report("call", error));
   }
 
   async receive({ from, kind, sdp }: Signal) {

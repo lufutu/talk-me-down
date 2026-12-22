@@ -213,6 +213,11 @@ and in `index.html` if you use your own domain.
   the points in `src/game/points.ts`. `src/scene/` is the 3D, made in code with
   Three.js, with no model files. `src/scene/clay.ts` is the small sculpting tool
   that the characters, animals and props are made with.
+- `src/report.ts` and `src/sentry.ts` tell me with Sentry when the game breaks for
+  somebody. Only the error, the place in the code, the browser and the version go
+  out. `src/clean.ts` takes out links, emails and typed text first, and voices,
+  names and IP addresses are never sent. It only runs on talkmedown.lufutu.com,
+  so your copy of the game does not write to me.
 - `convex/landings.ts` saves every landing, and the result card counts the last
   100 flights live. It also counts how often the pilot was slapped by everyone
   together.

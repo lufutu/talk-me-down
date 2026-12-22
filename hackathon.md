@@ -8,17 +8,18 @@
 - **Frontend:** Cloudflare Workers static assets
 - **Convex deployment:** exciting-reindeer-462 (production)
 - **Components:** @convex-dev/rate-limiter, @convex-dev/presence, @convex-dev/batched-replay
-- **Partner stack:** convex, assemblyai
+- **Partner stack:** convex, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, internal mutations, actions, internal actions, realtime queries, cron jobs, scheduled functions, typed environment variables
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T02:22:39Z
-- **Last updated:** 2026-12-22T11:35:51Z
+- **Last updated:** 2026-12-22T12:50:15Z
 
 ## Partner evidence
 
 - **Convex:** flights with friends on their phones, with live jobs, pranks, votes and the plane on the radar (`convex/rooms.ts`, `convex/crew.ts`, `convex/motion.ts`, `convex/presence.ts`), a waiting room with looks, chat and the setup of voice calls (`convex/lobby.ts`), landings, slaps and reaction times saved with mutations and counted with live queries, an action that gets speech tokens, session limits (`convex/schema.ts`, `convex/landings.ts`, `convex/reactions.ts`, `convex/voice.ts`, `convex/limits.ts`)
 - **AssemblyAI:** streaming speech to text from the browser with a short-lived token, and text to speech for the recorded voices of Gary and the pilot (`convex/voice.ts`, `src/voice/listen.ts`, `convex/gary.ts`, `scripts/gary.ts`)
+- **Sentry:** errors from the live game, caught ones too, with typed text, links and IP addresses left out (`src/report.ts`, `src/sentry.ts`, `src/clean.ts`)
 
 ## Log
 
@@ -334,3 +335,14 @@ site. The key for AssemblyAI is an environment variable in Convex, it is not in
 the page or in this repo. Before I made the repo public I searched all files and
 the Git history for keys and private data. No Convex feature changed in this step
 (`wrangler.jsonc`, `public/_headers`, `index.html`, `package.json`).
+
+### 2026-12-22 - errors from real players
+Now strangers play the game on devices I don't have, so I added Sentry. It tells
+me when the game breaks, when the voice line fails and when two friends can't
+connect a call. By default it would also send the IP address and the address of
+the page, which has the code of the flight in it, so I turned that off, and I
+don't record the screen. I sent test errors with an email, a link and a message
+in them to a pretend server, and none of the three was in what arrived. One page
+sends 5 errors at most. I also changed the icon to the shouting O from the title.
+No Convex feature changed in this step (`src/report.ts`, `src/sentry.ts`,
+`src/clean.ts`, `vite.config.ts`, `public/icon.png`).
