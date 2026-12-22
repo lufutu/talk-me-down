@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "talk-me-down",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "CONVEX_AGENT_MODE=anonymous exec npx convex dev --start 'vite --port 5173 --strictPort'"
+      ],
+      "port": 5173
+    }
+  ]
+}

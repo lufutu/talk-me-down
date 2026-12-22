@@ -1,0 +1,159 @@
+# Talk Me Down
+
+![Gary screams at the yoke of a pink plane while the pilot sleeps next to him](public/share.jpg)
+
+You are air traffic control. The pilot is out cold, a tourist is holding the
+yoke, and all you have is your voice.
+
+The tourist is called Gary. He sells carpets, he is scared, and he does exactly
+what you say, word for word. You have 3 minutes of fuel to get him down on the
+runway.
+
+## Run it
+
+1. Install and start. Convex runs on your own machine, you don't need an account.
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+2. Get a free key from https://www.assemblyai.com/dashboard/signup, copy it, then
+   run this in a second terminal while the app is running. It reads the key from
+   your clipboard (macOS), so the key never shows up in your shell history.
+
+   ```bash
+   pbpaste | npx convex env set ASSEMBLYAI_API_KEY
+   ```
+
+3. Open http://localhost:5173, press **Answer Gary** and allow the
+   microphone. Without a key or a microphone you can press **Type**, and then
+   write your orders or click the buttons.
+
+Use headphones if you can. With speakers the microphone can hear Gary, so the
+game skips the words he is saying at that moment, but one can still get through.
+
+## How to land
+
+You can't see the runway from where you sit, so you fly by the radar on the
+right. Keep the plane on the dotted line, and keep the green dot next to the
+white mark, which is the height you want. Near the end, say "wheels down" and
+"slow down".
+
+If you fly past the airport, there is a mountain behind it. The radar shows it
+and Gary will tell you, and you have about 30 seconds to get down on the rest of
+the runway or to turn around.
+
+Two small yellow arrows on the radar show which way to go. If you say nothing for
+a few seconds, the game shows an order you can try, or the right button starts to
+move. The question mark on the first screen shows all this in 3 pictures.
+
+## What Gary understands
+
+- "turn left", "hard right", "pull up", "push down", "speed up", "slow down",
+  "level off", "straighten out", "stop". You can add "gently" or "a little". He
+  keeps doing it until you say something else.
+- "wheels down" before you land.
+- "you're doing great" makes him less scared, but say something else next time.
+  "Calm down" does not help.
+
+He takes words literally, so "pull the yoke" and "let go" do what they say. When
+his panic is high he does too much of everything, and at the top he covers his
+eyes for a few seconds.
+
+## Slap the pilot
+
+Say "slap the pilot" and Gary slaps him. The pilot wakes up and flies for a few
+seconds, and he is good at it, but then he falls asleep again or faints. Every
+time he stays awake for less long, and he never helps with the landing itself.
+If Gary slaps him while he is awake, or while Gary holds the yoke in his hands,
+the pilot is out cold.
+
+## Repairs
+
+Things break on the way, and only you can read the repair manual, so you have to
+tell Gary what to do before the time is up:
+
+- **Wires.** Find the right wire with the rule, then say "cut the red wire".
+- **Buttons.** The buttons have pictures and no names. The manual says "the one
+  wolves sing to", you say "press the moon".
+- **Engine.** Say "hit it" when the needle is in the green, 2 times.
+
+## Trouble on board
+
+Things happen at any time, from the start until just before the runway, and Gary asks you what to do: a goose gets
+in, his mom calls, there is a red button that says "do not touch", a UFO flies
+next to you, a baby cries, a blue man comes out of a lamp, a cow stands on the
+runway. You get 2 or 3 choices, and you have about 10 seconds to say one of them.
+Nobody knows how a choice ends, because the game rolls it every time. If you say
+nothing, Gary decides alone and you get no points.
+
+## Luck
+
+- When you take off, the game rolls the weather and one more thing about this
+  flight, for example Gary had six coffees, or he has the hiccups until you say
+  "boo".
+- A clover turns the next bad ending into a good one. You start with 1.
+- Stars, clovers, fuel and presents come up on the radar while you fly, somewhere
+  next to the dotted line, so you can leave the line to catch them. Small storms
+  come up too, and they shake the plane.
+- Now and then Gary mixes up left and right.
+
+## Weather
+
+The weather is random and changes a few times in one flight, and often 2 kinds
+come together, like snow and a rainbow. A storm knocks the radar out for a
+moment, in the fog the radar only updates every 2 seconds, the wind pushes the
+plane to one side, snow makes the plane slow to react, and at night Gary is more
+scared. Sometimes it rains fish. Under a rainbow all points count double.
+
+## Points
+
+You get points for staying on the line, for good decisions, repairs, things you
+catch, flying close to a storm, and for the landing. Every 2 good things in a row
+make the combo go up, to 5 times the points at most, and one bad ending puts it
+back to 1. The same kind sentence only works well once, then Gary has heard it
+before. There are 21 stickers to collect, and they are saved in your browser
+together with your best flight.
+
+## Kinds of flights
+
+| Flight            | What is different                                       |
+| ----------------- | ------------------------------------------------------- |
+| Just land it      | A normal flight, one thing breaks                       |
+| Everything breaks | One repair after the other                              |
+| Opposite day      | Gary's left is your right, and his up is your down      |
+| Helium leak       | The plane wants to float, and Gary's voice is very high |
+| Worst day ever    | More trouble, and 2 or 3 kinds of weather at once       |
+
+## How it works
+
+- `convex/voice.ts` trades the key for a 30 second token, so the key never
+  reaches the browser. A session ends after 200 seconds, with 100 sessions a day
+  for everyone together (`convex/limits.ts`).
+- `src/voice/listen.ts` streams the microphone to AssemblyAI, and
+  `src/voice/commands.ts` finds the orders while you are still talking. There is
+  no AI model in this step, and Gary's lines are written by hand.
+- `public/gary/` is the voice of Gary and the pilot. AssemblyAI read every line once, and the game
+  plays the files, so the voices cost nothing during a flight. The mouths follow
+  the sound. After you change a line in `src/game/lines.ts`, run `npm run gary`
+  while the app is running to record it.
+- `src/voice/echo.ts` drops Gary's own words from the transcript.
+- `src/sound/sound.ts` makes the engine, the alarm, the snoring and the other
+  sounds in code.
+- `src/game/` is the plane, Gary's panic and the landing score. The kinds of
+  flights and the weather are in `src/game/modes.ts`, the repairs in
+  `src/game/repairs.ts`, the trouble and the luck in `src/game/situations.ts`,
+  the points in `src/game/points.ts`. `src/scene/` is the 3D, made in code with
+  Three.js, with no model files. `src/scene/clay.ts` is the small sculpting tool
+  that the characters, animals and props are made with.
+- `convex/landings.ts` saves every landing, and the result card counts the last
+  100 flights live. It also counts how often the pilot was slapped by everyone
+  together.
+
+Add `?timing` to the address to see how many milliseconds pass between your word
+and the plane moving.
+
+```bash
+npm test
+```

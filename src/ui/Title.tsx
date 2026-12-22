@@ -1,0 +1,187 @@
+import {
+  KeyboardIcon,
+  MicrophoneIcon,
+  QuestionIcon,
+  StickerIcon,
+  TrophyIcon,
+} from "@phosphor-icons/react";
+import { useRef } from "react";
+import { MODES, type Mode } from "../game/modes.ts";
+import { number } from "../game/points.ts";
+import { STICKERS } from "../game/stickers.ts";
+import type { CallStep } from "../voice/listen.ts";
+import { Calling } from "./Calling.tsx";
+import { HowTo } from "./HowTo.tsx";
+import { Bubble, Mute } from "./Hud.tsx";
+import { Logo } from "./Logo.tsx";
+import type { Records } from "./records.ts";
+import { MODE_SIGNS } from "./signs.ts";
+
+export type Choice = { mode: Mode };
+
+/** One picture for each kind of flight. Only the chosen one says its name. */
+function Modes({
+  value,
+  onPick,
+}: {
+  value: Mode;
+  onPick: (mode: Mode) => void;
+}) {
+  const { name, about } = MODES[value];
+  return (
+    <fieldset className="w-full max-w-sm rounded-[1.75rem] bg-paper p-2 pb-2.5 text-center">
+      <legend className="sr-only">Kind of flight</legend>
+      <div className="grid grid-cols-5 gap-1.5">
+        {(Object.keys(MODES) as Mode[]).map((mode) => {
+          const Sign = MODE_SIGNS[mode];
+          return (
+            <label
+              key={mode}
+              title={MODES[mode].name}
+              className="press grid h-13 cursor-pointer place-items-center rounded-2xl bg-ink/10 has-checked:bg-ink has-checked:text-[#ffd23f] has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-hot flat:h-11 big:h-15"
+            >
+              <input
+                type="radio"
+                name="mode"
+                aria-label={MODES[mode].name}
+                checked={mode === value}
+                onChange={() => onPick(mode)}
+                className="sr-only"
+              />
+              <Sign weight="fill" className="size-7 big:size-9" />
+            </label>
+          );
+        })}
+      </div>
+      <p key={value} className="pop-in mt-2 leading-none" aria-live="polite">
+        <span className="text-xl font-bold big:text-2xl">{name}</span>
+        <span className="mt-1 block text-sm font-medium big:text-base">
+          {about}
+        </span>
+      </p>
+    </fieldset>
+  );
+}
+
+export function Title({
+  calling,
+  problem,
+  choice,
+  records,
+  line,
+  muted,
+  onMute,
+  onChoose,
+  onTalk,
+  onType,
+  onCancel,
+}: {
+  /** What the call waits for, or null when nobody is calling. */
+  calling: CallStep | null;
+  problem: string;
+  choice: Choice;
+  records: Records;
+  /** What Gary says. He tells the story, so nothing else has to. */
+  line: string;
+  muted: boolean;
+  onMute: () => void;
+  onChoose: (choice: Choice) => void;
+  onTalk: () => void;
+  onType: () => void;
+  onCancel: () => void;
+}) {
+  const help = useRef<HTMLDialogElement>(null);
+  return (
+    <div className="absolute inset-0 flex flex-col items-center p-3 big:p-5">
+      <div className="title-top">
+        {records.flights > 0 ? (
+          <p className="flex h-11 w-max items-center gap-3 rounded-2xl bg-ink px-3 font-bold text-paper tabular-nums big:text-xl">
+            <span
+              className="flex items-center gap-1.5"
+              aria-label={`Best flight ${number(records.best)}`}
+            >
+              <TrophyIcon
+                weight="fill"
+                color="#ffd23f"
+                className="size-5 big:size-6"
+              />
+              {number(records.best)}
+            </span>
+            <span
+              className="flex items-center gap-1.5"
+              aria-label={`${records.stickers.length} of ${Object.keys(STICKERS).length} stickers`}
+            >
+              <StickerIcon
+                weight="fill"
+                color="#ff8fbd"
+                className="size-5 big:size-6"
+              />
+              {records.stickers.length}/{Object.keys(STICKERS).length}
+            </span>
+          </p>
+        ) : (
+          <span />
+        )}
+        <div className="flex justify-end gap-2 [grid-area:tools]">
+          <Mute muted={muted} onToggle={onMute} />
+          <button
+            type="button"
+            aria-label="How to play"
+            onClick={() => help.current?.showModal()}
+            className={`press grid size-11 place-items-center rounded-2xl bg-ink text-paper ${records.flights ? "" : "nudge"}`}
+          >
+            <QuestionIcon weight="bold" className="size-6" />
+          </button>
+        </div>
+        <div className="mx-auto w-full max-w-[19rem] [grid-area:logo] big:max-w-none max-big:[@media(height<45rem)]:max-w-[13.5rem]">
+          <Logo />
+        </div>
+        <div className="mt-1 [grid-area:says]">
+          <Bubble from="Gary">{line}</Bubble>
+        </div>
+      </div>
+
+      <div className="mt-auto flex w-full flex-col items-center gap-2.5 flat:flex-row flat:items-end flat:justify-center big:gap-3">
+        {!calling && (
+          <Modes value={choice.mode} onPick={(mode) => onChoose({ mode })} />
+        )}
+        <div className="flex w-full max-w-sm flex-col items-center gap-2">
+          {problem && (
+            <p
+              role="alert"
+              className="rounded-2xl bg-paper px-4 py-2 text-center leading-tight font-semibold text-balance text-[#c2185b]"
+            >
+              {problem}
+            </p>
+          )}
+          {calling ? (
+            <Calling step={calling} onCancel={onCancel} />
+          ) : (
+            <div className="flex w-full gap-2.5">
+              <button
+                type="button"
+                onClick={onTalk}
+                className="button press flex min-h-16 flex-1 items-center justify-center gap-2 bg-pop text-2xl text-ink big:min-h-18"
+              >
+                <MicrophoneIcon weight="fill" className="size-8" />
+                Answer Gary
+              </button>
+              <button
+                type="button"
+                onClick={onType}
+                className="press flex w-20 flex-col items-center justify-center rounded-[1.1rem] bg-ink text-sm leading-none font-bold text-paper"
+              >
+                <KeyboardIcon weight="fill" className="size-8" />
+                Type
+              </button>
+            </div>
+          )}
+          <p className="rounded-full bg-ink/75 px-3 py-0.5 text-xs font-medium text-paper">
+            Your voice goes to AssemblyAI
+          </p>
+        </div>
+      </div>
+      <HowTo ref={help} />
+    </div>
+  );
+}
