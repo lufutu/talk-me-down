@@ -15,9 +15,10 @@ const quiet = (seed: number, mode: Mode = "normal") =>
 test("following the coach lands the plane", () => {
   const quick = report("quick player", flights(1.2));
   const slow = report("slow player ", flights(2.4));
-  assert.ok((quick.count.runway ?? 0) >= 85);
-  assert.ok(quick.median >= 80);
-  assert.ok((slow.count.runway ?? 0) + (slow.count.grass ?? 0) >= 85);
+  // Some of it is luck now: things in the way, and who comes to chase them.
+  assert.ok((quick.count.runway ?? 0) >= 72);
+  assert.ok(quick.median >= 75);
+  assert.ok((slow.count.runway ?? 0) + (slow.count.grass ?? 0) >= 65);
 });
 
 test("saying nothing never lands on the runway", () => {

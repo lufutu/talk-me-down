@@ -99,6 +99,17 @@ export const STICKERS = {
     about: "See 5 kinds of weather in one flight.",
     earned: ({ seen }) => seen.size >= 5,
   },
+  slalom: {
+    name: "Slalom",
+    about: "Fly around 3 things in one flight.",
+    earned: ({ done }) => (done.get("dodged") ?? 0) >= 3,
+  },
+  chased: {
+    name: "Not on the menu",
+    about: "Get away from the shark or the kraken.",
+    earned: ({ done }) =>
+      done.has("escaped_shark") || done.has("escaped_kraken"),
+  },
   calm: {
     name: "Very good friend",
     about: "Land with less than 25% panic.",

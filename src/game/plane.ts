@@ -80,6 +80,8 @@ export function steer({ target }: Plane, action: FlyAction, amount: Amount) {
   }
 }
 
+/** How high the plane should be right now to reach the start of the runway. */
+export const idealAltitude = (z: number) => Math.max(0, (z + 350) * 0.2007);
 export const turnRate = (plane: Plane) => Math.tan(plane.roll * RAD) * 0.15;
 /** Feet per second, positive when going down. */
 export const sinkRate = (plane: Plane) =>

@@ -14,8 +14,11 @@ const LOUD = { lobby: 0.5, flight: 0.45, ending: 0.8 };
 const DUCKED = 0.6;
 const OFF = "music-off";
 
+/** Not a landing, but nobody minds. */
+const HAPPY = new Set<Outcome>(["grass", "flock", "balloon", "blimp"]);
+HAPPY.add("whale").add("space").add("kraken");
 export const endingFor = (outcome: Outcome): Ending =>
-  outcome === "runway" ? "win" : outcome === "grass" ? "soso" : "lose";
+  outcome === "runway" ? "win" : HAPPY.has(outcome) ? "soso" : "lose";
 
 /** The band. It plays one tune at a time, and one short tune at the end. */
 export class Music {

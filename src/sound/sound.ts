@@ -1,5 +1,6 @@
 import type { SituationKey } from "../game/situations.ts";
 import type { Plane } from "../game/plane.ts";
+import type { ChaserKey, HazardKind } from "../game/hazards.ts";
 import type { Outcome } from "../game/landing.ts";
 import type { Moment } from "../game/game.ts";
 import type { Thing } from "../game/crew.ts";
@@ -7,7 +8,10 @@ import type { Emote } from "../game/looks.ts";
 import type { Weather } from "../game/modes.ts";
 import { endingFor, ENDINGS, Music, TUNES, type Tune } from "./music.ts";
 import {
+  CHASER_SAMPLES,
   EMOTE_SAMPLES,
+  END_SAMPLES,
+  HAZARD_SAMPLES,
   LOOPS,
   PRANK_SAMPLES,
   SAMPLES,
@@ -380,12 +384,49 @@ export class Sound {
         for (let i = 0; i < 3; i++)
           this.slide(520, 1040, 0.3, 0.4, i * 0.45, 0, "square");
         return;
+      case "bump":
+        this.sample("bonk", 0, 0.8);
+        return this.slide(300, 620, 0.3, 0.4, 0.08, 16);
+      case "bite":
+        this.sample("clunk", 0, 0.7);
+        this.sample("break", 0.05, 0.8);
+        return this.tone(90, 0.18, 0.9, "sine");
+      case "escape":
+        this.sample("falling", 0, 1.2);
+        return [659, 784, 1047].forEach((f, i) =>
+          this.tone(f, 0.1, 0.34, "triangle", 0.2 + i * 0.08),
+        );
+      case "hazard":
+      case "chase":
+        return; // Everybody out there has their own noise
       case "weather":
         return skies.forEach((sky, i) => {
           const name = WEATHER_SAMPLES[sky];
           if (name) this.sample(name, i * 0.7);
         });
     }
+  }
+
+  /** Something is in the way. */
+  hazard(kind: HazardKind) {
+    for (let i = 0; i < 2; i++) {
+      this.tone(932, 0.11, 0.3, "square", i * 0.3);
+      this.tone(698, 0.13, 0.3, "square", i * 0.3 + 0.13);
+    }
+    HAZARD_SAMPLES[kind].forEach(([name, rate], i) =>
+      this.sample(name, 0.65 + i * 0.5, rate),
+    );
+  }
+  /** Somebody is behind the plane. */
+  chase(key: ChaserKey) {
+    // Two low notes, faster and faster
+    if (key === "shark" || key === "kraken")
+      [0, 0.45, 0.85, 1.2, 1.5, 1.75, 1.95, 2.1].forEach((wait, i) =>
+        this.tone(i % 2 ? 87 : 82, 0.2, 0.9, "sawtooth", wait),
+      );
+    CHASER_SAMPLES[key].forEach(([name, rate], i) =>
+      this.sample(name, i * 0.5, rate),
+    );
   }
 
   /** Every kind of trouble has its own noise. */
@@ -433,6 +474,10 @@ export class Sound {
       // Stones roll down
       for (let i = 0; i < 7; i++)
         this.burst(0.05, 700 + (i % 3) * 400, 0.7, 1.3 + i * 0.17);
+    } else if (outcome in END_SAMPLES) {
+      END_SAMPLES[outcome]?.forEach(([name, rate], i) =>
+        this.sample(name, 0.1 + i * 0.7, rate),
+      );
     } else {
       this.sample("splash");
       for (let i = 0; i < 5; i++)

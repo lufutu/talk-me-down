@@ -1,5 +1,6 @@
 import {
   CopyIcon,
+  FilmSlateIcon,
   CheckIcon,
   HandPalmIcon,
   HeartIcon,
@@ -11,6 +12,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { ALL_ENDINGS } from "../game/endings.ts";
 import type { Result } from "../game/landing.ts";
 import { MODES, type Mode } from "../game/modes.ts";
 import {
@@ -47,6 +49,9 @@ export type Mine = {
   fresh: StickerKey[];
   best: number;
   isBest: boolean;
+  /** How many endings this player has seen, and whether this one is new. */
+  endings: number;
+  isNew: boolean;
 };
 
 /** Counts up to `goal` in about a second. */
@@ -136,6 +141,12 @@ export function ResultCard({
       {result.outcome === "runway" && <Confetti />}
       <div className="relative z-10 mt-auto flex w-full max-w-md flat:max-w-sm flex-col gap-3 flat:gap-2 big:my-auto">
         <section className="pop-in relative rounded-[2rem] bg-paper p-4 flat:p-3 big:p-7">
+          {mine?.isNew && (
+            <p className="stamp absolute -top-4 left-5 z-10 flex -rotate-3 items-center gap-1.5 rounded-xl bg-[#ffd23f] px-2.5 py-1 leading-none font-bold tabular-nums big:text-xl">
+              <FilmSlateIcon weight="fill" className="size-5 big:size-6" />
+              New ending! {mine.endings}/{ALL_ENDINGS.length}
+            </p>
+          )}
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-2xl leading-none font-bold uppercase flat:text-xl big:text-4xl">

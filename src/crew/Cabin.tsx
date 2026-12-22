@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { endingFor, isEnding } from "../game/endings.ts";
 import { Game } from "../game/game.ts";
 import type { Look } from "../game/looks.ts";
 import type { Cast, Passenger } from "../scene/friends.ts";
@@ -13,7 +14,11 @@ function replay({ mode, skies, ending }: Ended) {
   Object.assign(game.plane, { x, z, heading, roll, altitude: 0 });
   game.gearDown = gearDown;
   game.cow = cow;
-  game.result = { outcome, grade, title, note, trust, score: 0, hedges: 0 };
+  const named = show.ending ?? "";
+  game.result = {
+    ...{ outcome, grade, title, note, trust, score: 0, hedges: 0 },
+    ending: isEnding(named) ? named : endingFor(game, outcome, Math.random),
+  };
   return game;
 }
 

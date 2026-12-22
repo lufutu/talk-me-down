@@ -19,7 +19,7 @@ const said = (words: string) => (
   </span>
 );
 
-/** How to play, in 3 pictures. */
+/** How to play, in 4 pictures. */
 export function HowTo({ ref }: { ref: Ref<HTMLDialogElement> }) {
   return (
     <dialog
@@ -29,7 +29,7 @@ export function HowTo({ ref }: { ref: Ref<HTMLDialogElement> }) {
       onClick={(event) =>
         event.target === event.currentTarget && event.currentTarget.close()
       }
-      className="m-auto w-[calc(100%-1.5rem)] max-w-3xl overflow-visible rounded-[2rem] bg-paper text-ink backdrop:bg-ink/60 open:pop-in"
+      className="m-auto w-[calc(100%-1.5rem)] max-w-4xl overflow-visible rounded-[2rem] bg-paper text-ink backdrop:bg-ink/60 open:pop-in"
     >
       <div className="p-3 big:p-5">
         <ol className="flex flex-col gap-2 big:flex-row flat:flex-row big:gap-3">
@@ -56,6 +56,7 @@ export function HowTo({ ref }: { ref: Ref<HTMLDialogElement> }) {
           >
             Keep the arrow on the line
           </Step>
+          <Step picture={said("“Dodge!”")}>Stay out of trouble</Step>
           <Step
             picture={
               <span className="flex flex-col items-center gap-1">

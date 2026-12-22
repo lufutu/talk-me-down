@@ -13,6 +13,8 @@ export const MODES: Record<
     every: number;
     /** Small storms on the radar. */
     storms: number;
+    /** Things in the way that would end the flight, one more or less. */
+    hazards: number;
     /** Seconds until the weather changes. */
     weather: number;
   }
@@ -22,7 +24,8 @@ export const MODES: Record<
     about: "3 minutes of fuel",
     repairs: 1,
     every: 13,
-    storms: 2,
+    storms: 1,
+    hazards: 3,
     weather: 27,
   },
   broken: {
@@ -31,6 +34,7 @@ export const MODES: Record<
     repairs: 6,
     every: 10,
     storms: 1,
+    hazards: 2,
     weather: 30,
   },
   opposite: {
@@ -38,7 +42,8 @@ export const MODES: Record<
     about: "His left is your right",
     repairs: 0,
     every: 14,
-    storms: 2,
+    storms: 1,
+    hazards: 3,
     weather: 30,
   },
   helium: {
@@ -46,7 +51,8 @@ export const MODES: Record<
     about: "The plane wants to float",
     repairs: 1,
     every: 13,
-    storms: 2,
+    storms: 1,
+    hazards: 3,
     weather: 27,
   },
   chaos: {
@@ -54,7 +60,8 @@ export const MODES: Record<
     about: "All of it, at once",
     repairs: 3,
     every: 7,
-    storms: 4,
+    storms: 3,
+    hazards: 4,
     weather: 17,
   },
 };

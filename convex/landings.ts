@@ -89,8 +89,8 @@ export const recent = query({
     return {
       flights: rows.length,
       runway: rows.filter((row) => row.outcome === "runway").length,
-      wet: rows.filter(
-        (row) => !["runway", "grass", "mountain"].includes(row.outcome),
+      wet: rows.filter((row) =>
+        ["water", "fuel", "missed"].includes(row.outcome),
       ).length,
       points: rows.flatMap((row) => row.points ?? []),
     };

@@ -9,7 +9,7 @@ import {
   type PickAction,
 } from "../voice/commands.ts";
 import { feelingOf, topicOf } from "./chatter.ts";
-import { flyWell, idealAltitude } from "./coach.ts";
+import { flyWell } from "./coach.ts";
 import {
   BAD_WORK,
   crewEnding,
@@ -27,10 +27,32 @@ import {
   type Surprise,
   type Thing,
 } from "./crew.ts";
-import { judge, type Result } from "./landing.ts";
+import { ENDINGS, endingFor } from "./endings.ts";
+import {
+  CHASERS,
+  course,
+  eta,
+  HAZARDS,
+  newHazard,
+  nextUp,
+  onCourse,
+  plan,
+  wayAround,
+  zoneOf,
+  type ChaserKey,
+  type Hazard,
+} from "./hazards.ts";
+import { judge, type Early, type Result } from "./landing.ts";
 import { isPilotLine, LINES, type LineKey } from "./lines.ts";
 import { mix, MODES, rollSkies, type Mode, type Weather } from "./modes.ts";
-import { MOUNTAIN, newPlane, steer, step, type Plane } from "./plane.ts";
+import {
+  idealAltitude,
+  MOUNTAIN,
+  newPlane,
+  steer,
+  step,
+  type Plane,
+} from "./plane.ts";
 import { comboFor, landingPoints, newTally, type Reason } from "./points.ts";
 import {
   HITS_NEEDED,
@@ -113,7 +135,12 @@ export type Moment =
   | "blip"
   | "terrain"
   | "splat"
-  | "weather";
+  | "weather"
+  | "hazard"
+  | "bump"
+  | "chase"
+  | "bite"
+  | "escape";
 
 /** One flight: the plane, and Gary, who does exactly what he is told. */
 export class Game {
@@ -158,6 +185,13 @@ export class Game {
   clovers = 1;
   finds: Find[] = [];
   cells: Cell[] = [];
+  /** Things in the way that the radar has found. */
+  hazards: Hazard[] = [];
+  private dodging = false;
+  /** Who is after the plane, and how close: 0 is far away, 1 has got it. */
+  chaser: { key: ChaserKey; near: number; since: number } | null = null;
+  /** Endings that this player has seen before. */
+  known: ReadonlySet<string>;
 
   points = 0;
   tally = newTally();
@@ -225,6 +259,12 @@ export class Game {
   private cowAt: number;
   private nextBlip: number;
   private warned = false;
+  /** What is still to come, and where. */
+  private ahead: ReturnType<typeof plan>;
+  /** Seconds too low or too high, and when the next bite comes. */
+  private strayed = 0;
+  private nextSnap = 0;
+  private lastChaser: ChaserKey | null = null;
   private nextHiccup = 9;
   private nextSlip = 16;
   private trail: Action[] = [];
@@ -238,8 +278,9 @@ export class Game {
 
   constructor(
     random: () => number = Math.random,
-    { mode = "normal", skies, twist }: Partial<GameOptions> = {},
+    { mode = "normal", skies, twist, known }: Partial<GameOptions> = {},
   ) {
+    this.known = known ?? new Set();
     this.random = random;
     this.mode = mode;
     this.plane = newPlane(random);
@@ -248,7 +289,8 @@ export class Game {
     this.changes = !skies;
     for (const name of this.skies) this.seen.add(name);
     this.twist = twist ?? this.pick(ALL_TWISTS);
-    const { every, repairs, weather } = MODES[mode];
+    const { every, repairs, weather, hazards } = MODES[mode];
+    this.ahead = plan(random, hazards + Math.floor(random() * 3) - 1);
     // The first trouble can come at once, or let you wait for it.
     this.nextBreak = every * (0.4 + random() * 1.1);
     this.nextBlip = 2 + random() * 5;
@@ -337,6 +379,8 @@ export class Game {
     if (isFlying(action)) return this.fly(action, amount);
 
     switch (action) {
+      case "dodge":
+        return this.dodge();
       case "pull_out":
         if (this.hands === "yoke_out") return this.say("yoke_still_out");
         this.hands = "yoke_out";
@@ -370,6 +414,9 @@ export class Game {
       case "look_left":
       case "look_right":
       case "look_out":
+        // What people shout when they see it coming
+        if (action === "look_out" && (this.threat || this.chaser))
+          return this.dodge();
         this.look = action.slice(5) as "left" | "right" | "out";
         this.lookLeft = 2.5;
         return this.say(action);
@@ -435,7 +482,7 @@ export class Game {
     if (this.slapping !== null) this.swing(this.slapping, dt);
     if (pilot.state !== "asleep") this.pilotStep(dt);
     const awake = pilot.state === "awake";
-    if (awake) flyWell(plane, this.wind);
+    if (awake) flyWell(plane, this.wind, this.hazards);
     else if (this.hands !== "on") {
       const slide = plane.target.roll + (this.drift || 1) * 2.5 * dt;
       plane.target.roll = Math.max(-40, Math.min(40, slide));
@@ -460,6 +507,8 @@ export class Game {
     this.twistStep(dt);
     this.crewStep(dt);
     this.radarStep(dt);
+    let end: Early | null = this.hazardStep(dt) ?? this.chaseStep(dt);
+    this.dodgeStep();
     this.stayOnLine(dt);
 
     const low = plane.altitude < 260 && plane.z > 1500;
@@ -471,6 +520,7 @@ export class Game {
       (low ? 2 : 0) +
       (this.hands === "on" ? 0 : 1.6) +
       (this.repair || this.situation ? 0.5 : 0) +
+      (this.chaser ? 1.2 : 0) +
       (this.quiet > 9 ? 0.9 : 0);
     if (this.hiding > 0) {
       this.hiding -= dt;
@@ -493,23 +543,29 @@ export class Game {
     if (this.quiet > 7 && this.sinceLine > 7 && !this.hiding && !awake)
       this.chatter();
     const broken = this.failed + (this.repair ? 1 : 0);
-    if (plane.altitude <= 0) {
-      plane.altitude = 0;
-      this.result = judge(plane, this.panic, this.gearDown, broken);
-    } else if (this.timeLeft <= 0) {
-      this.result = judge(plane, this.panic, this.gearDown, broken, "fuel");
-    } else if (plane.z < MOUNTAIN) {
-      this.result = judge(plane, this.panic, this.gearDown, broken, "mountain");
-    } else if (Math.abs(plane.x) > 5200 || plane.z > 9800) {
-      this.result = judge(plane, this.panic, this.gearDown, broken, "missed");
+    if (plane.altitude <= 0) plane.altitude = 0;
+    else if (!end && this.timeLeft <= 0) end = "fuel";
+    else if (!end && plane.z < MOUNTAIN) end = "mountain";
+    else if (!end && (Math.abs(plane.x) > 5200 || plane.z > 9800))
+      end = "missed";
+    if (end || !plane.altitude) this.finish(broken, end ?? undefined);
+  }
+
+  private finish(broken: number, early?: Early) {
+    const { plane, panic, timeLeft, clovers, gearDown: gear } = this;
+    this.result = judge(plane, panic, gear, broken, early);
+    const { outcome } = this.result;
+    if (this.result.ending !== "pieces") {
+      const ending = endingFor(this, outcome, this.random);
+      const { title, note } = ENDINGS[ending];
+      // The usual endings say what went wrong instead.
+      const plain = ending === this.result.ending || ending === "sort_of";
+      Object.assign(this.result, plain ? { ending } : { ending, title, note });
     }
-    if (this.result) {
-      Object.assign(this.result, crewEnding(this.result.outcome, this.verdict));
-      const { panic, timeLeft, clovers, gearDown: gear } = this;
-      const rest = { panic, timeLeft, clovers, gear };
-      this.add(landingPoints(plane, this.result, rest), "landing");
-      this.say(this.result.outcome);
-    }
+    Object.assign(this.result, crewEnding(outcome, this.verdict));
+    const rest = { panic, timeLeft, clovers, gear };
+    this.add(landingPoints(plane, this.result, rest), "landing");
+    this.say(outcome);
   }
 
   /** The numbers of the flight for the result card. */
@@ -782,6 +838,159 @@ export class Game {
     }
   }
 
+  /** What is in the way now, and how to get around it. Null when all is well. */
+  get threat() {
+    const { plane, wind } = this;
+    const spot = nextUp(plane, this.hazards);
+    if (!spot) return null;
+    const seconds = eta(plane, spot);
+    if (seconds > 15 || !onCourse(plane, wind, spot)) return null;
+    return { spot, way: spot.way ?? "left", seconds };
+  }
+
+  /** Things to fly around. Returns the one that ends the flight. */
+  private hazardStep(dt: number) {
+    const { plane, ahead } = this;
+    while (ahead.length && plane.z - ahead[0].z < ahead[0].sight) {
+      const { kind, z } = ahead.shift()!;
+      // Somebody turned around, or fell past it
+      if (plane.z - z < 700) continue;
+      this.hazards.push(newHazard(this.random, kind, z, plane));
+      this.moments.push("hazard");
+      if (!this.busy()) this.say(`see_${kind}`);
+    }
+    for (const hazard of this.hazards) {
+      const { kind, drift } = hazard;
+      const { wide, run, ends } = HAZARDS[kind];
+      hazard.age += dt;
+      hazard.x += drift * dt;
+      hazard.z += run * dt;
+      if (hazard.passed) continue;
+      if (plane.z > hazard.z) {
+        hazard.way = wayAround(plane, hazard, hazard.way).way;
+        continue;
+      }
+      hazard.passed = true;
+      const side = Math.abs(plane.x - hazard.x) - wide;
+      const height = Math.max(
+        hazard.low - plane.altitude,
+        plane.altitude - hazard.high,
+      );
+      const gap = Math.max(side, height * 0.3048);
+      if (gap > 0) {
+        hazard.fate = "missed";
+        const close = gap < 60;
+        this.note(close ? "near_miss" : "dodged");
+        this.earn(close ? 450 : 200, "style");
+        if (!close) continue;
+        this.moments.push("close");
+        if (!this.busy()) this.say("close_call");
+      } else if (this.lucky()) {
+        hazard.fate = "dodged";
+        this.scare(8);
+        this.say("lucky");
+      } else if (this.random() < ends) {
+        hazard.fate = "hit";
+        return kind;
+      } else {
+        hazard.fate = "hit";
+        this.streak = 0;
+        this.scare(16);
+        this.blind = 2;
+        this.timeLeft = Math.max(5, this.timeLeft - 8);
+        plane.roll += this.random() < 0.5 ? -26 : 26;
+        this.note("bump");
+        this.moments.push("bump");
+        this.say(kind === "flock" ? "bump_flock" : "bump_balloon");
+      }
+    }
+    return null;
+  }
+
+  /** Too low or too high for too long, and somebody comes. */
+  private chaseStep(dt: number) {
+    const { plane, chaser } = this;
+    const zone = zoneOf(plane);
+    if (!chaser) {
+      this.strayed = zone ? this.strayed + dt : 0;
+      if (!zone || this.strayed < 1.5) return null;
+      const all = (Object.keys(CHASERS) as ChaserKey[]).filter(
+        (key) => CHASERS[key] === zone,
+      );
+      const other = all.filter((key) => key !== this.lastChaser);
+      const key = this.pick(other.length ? other : all);
+      this.lastChaser = key;
+      this.chaser = { key, near: 0.12, since: 0 };
+      this.nextSnap = 3.5;
+      this.moments.push("chase");
+      this.say(`chase_${key}`);
+      return null;
+    }
+    const { key } = chaser;
+    const inside = zone === CHASERS[key];
+    chaser.since += dt;
+    chaser.near += inside ? dt / 12 : -dt / 4.5;
+    if (chaser.near <= 0) {
+      this.chaser = null;
+      this.strayed = 0;
+      this.note(`escaped_${key}`);
+      this.earn(400, "trouble");
+      this.moments.push("escape");
+      if (!this.busy()) this.say("chase_gone");
+      return null;
+    }
+    if (!inside) return null;
+    // They do not play fair: one pulls up, the other one pulls down.
+    if (key === "space") plane.altitude += 7 * dt;
+    if (key === "kraken")
+      plane.altitude = Math.max(60, plane.altitude - 6 * dt);
+    this.nextSnap -= dt;
+    if (chaser.near > 0.3 && this.nextSnap <= 0) {
+      this.nextSnap = 2.6 - chaser.near;
+      plane.roll += (this.random() < 0.5 ? -1 : 1) * (6 + chaser.near * 9);
+      this.scare(3);
+      this.moments.push("bite");
+    }
+    if (chaser.near < 1) return null;
+    if (!this.lucky()) return key;
+    chaser.near = 0.25;
+    plane.altitude += CHASERS[key] === "low" ? 170 : -260;
+    this.say("lucky");
+    return null;
+  }
+
+  /** "Dodge!" He does. Most of the time it is even the right way. */
+  private dodge() {
+    const { plane, chaser } = this;
+    const { way } = course(plane, this.wind, this.hazards);
+    const away: FlyAction | null = way
+      ? way === "over"
+        ? "up"
+        : way === "under"
+          ? "down"
+          : way
+      : chaser
+        ? CHASERS[chaser.key] === "low"
+          ? "up"
+          : "down"
+        : null;
+    if (!away) return this.say("nothing_there");
+    const wrong = this.random() < 0.15 + this.panic / 500;
+    this.fly((wrong && SWAPPED[away]) || away, "normal");
+    this.dodging = true;
+  }
+  /** After a dodge he levels out by himself, as soon as the way is free. */
+  private dodgeStep() {
+    if (!this.dodging) return;
+    const { plane } = this;
+    const level = { ...plane, roll: 0, pitch: 0 };
+    const spot = nextUp(plane, this.hazards);
+    if (spot && onCourse(level, this.wind, spot)) return;
+    if (this.chaser && zoneOf(plane)) return;
+    this.dodging = false;
+    steer(plane, "stop", "normal");
+  }
+
   /** Something new comes up on the radar, at no fixed time. */
   private blip() {
     const things = 6 + MODES[this.mode].storms;
@@ -947,6 +1156,7 @@ export class Game {
   }
 
   private fly(action: FlyAction, amount: Amount) {
+    this.dodging = false;
     if (this.pilot.state === "awake") return this.say("pilot_has_it");
     if (
       this.hands === "yoke_out" &&
@@ -1124,7 +1334,10 @@ export class Game {
       this.hiding <= 0 &&
       this.hands === "on" &&
       this.slapping === null &&
-      this.pilot.state !== "awake";
+      this.pilot.state !== "awake" &&
+      // One thing at a time, when it is that close
+      (this.threat?.seconds ?? 99) > 8 &&
+      (this.chaser?.near ?? 0) < 0.5;
     if (!ready) return;
     if (this.sinceSituation > 3 && this.sinceRepair > 3)
       if (plane.z < this.cowAt && plane.z > 900) {
@@ -1319,4 +1532,10 @@ export class Game {
 }
 
 /** `skies` and `twist` are rolled when nobody asks for something. */
-export type GameOptions = { mode: Mode; skies: Weather[]; twist: Twist };
+export type GameOptions = {
+  mode: Mode;
+  skies: Weather[];
+  twist: Twist;
+  /** Endings that this player has seen. A new one comes first. */
+  known: ReadonlySet<string>;
+};

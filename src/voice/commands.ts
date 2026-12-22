@@ -25,7 +25,8 @@ export type TalkAction =
   | "look_right"
   | "look_out"
   | "wake"
-  | "slap";
+  | "slap"
+  | "dodge";
 /** Answers to the repair manual. */
 export type FixAction = `cut_${Color}` | `press_${Button}` | "hit";
 /** A choice in one of the situations. */
@@ -75,6 +76,14 @@ const PHRASES: Record<string, Action> = {
   "nose up": "up",
   "go up": "up",
   "climb up": "up",
+  "go over": "up",
+  "fly over": "up",
+  "go under": "down",
+  "fly under": "down",
+  "watch out": "dodge",
+  "go around": "dodge",
+  "fly around": "dodge",
+  "get away": "dodge",
   "push down": "down",
   "push forward": "down",
   "nose down": "down",
@@ -151,6 +160,9 @@ const SINGLE: Record<string, Action> = {
   brilliant: "comfort",
   awesome: "comfort",
   gear: "gear",
+  dodge: "dodge",
+  avoid: "dodge",
+  swerve: "dodge",
   wake: "wake",
   slap: "slap",
   smack: "slap",
@@ -188,7 +200,7 @@ const HEARD_COLOR: Record<string, Color> = {
 const AROUND_COLOR = new Set(["one", "wire", "cable", "please"]);
 
 const STEER_CONTEXT = new Set(
-  "turn turning go going bank banking steer steering roll rolling tilt lean move to hard gently slightly slowly keep more".split(
+  "dodge swerve turn turning go going bank banking steer steering roll rolling tilt lean move to hard gently slightly slowly keep more".split(
     " ",
   ),
 );
@@ -319,7 +331,9 @@ function matchAt(
   const next = sameClause(tokens, i, i + 1) && tokens[i + 1].text;
   const small =
     (next === "than" && text.endsWith("er")) ||
-    (next === "my" && text === "hold");
+    (next === "my" && text === "hold") ||
+    // "Dodge right" says which way already
+    ((next === "left" || next === "right") && SINGLE[text] === "dodge");
   if (Object.hasOwn(SINGLE, text) && !small)
     return { action: SINGLE[text], length: 1 };
 

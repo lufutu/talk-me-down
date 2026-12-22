@@ -48,7 +48,7 @@ the runway or to turn around.
 
 Two small yellow arrows on the radar show which way to go. If you say nothing for
 a few seconds, the game shows an order you can try, or the right button starts to
-move. The question mark on the first screen shows all this in 3 pictures.
+move. The question mark on the first screen shows all this in 4 pictures.
 
 ## What Gary understands
 
@@ -66,6 +66,29 @@ eyes for a few seconds.
 You can also just talk. Ask for his name, tell him a joke, offer him pizza or
 insult him, and Gary answers what you said. He knows about 50 topics, a new one
 gives you a few points, and when he has no idea what you mean he tells you that.
+
+## Things in the way
+
+You are not alone up there. On every flight you meet a few of these, and it is
+another mix every time: another plane, a big flock of geese, a tall rock, a hot
+air balloon, an advert on a blimp and a whale that jumps. When you are about to
+hit one, a small picture from the nose of the plane shows it, with the seconds
+you have left and an arrow. You can give the order yourself, or say "dodge" and
+Gary picks a way, and most of the time it is the right one. Some hits only shake
+the plane, others end the flight.
+
+You also have to stay at a good height. If you fly low for too long, a shark or a
+giant octopus comes after you, and if you fly high for too long, it is a
+spaceship or a very grumpy cloud. You can see them in the window behind Gary and
+at the bottom of the radar. They give up when you go back to a normal height.
+
+## Endings
+
+A flight can end in 56 ways, with a scene for each kind of place. Which one you
+get depends on what happened on the way, like the goose, the cow, your slaps or
+the weather. The game picks one you haven't seen first, so the same landing
+hardly ever ends the same way twice in a row. The yellow button on the first screen shows
+the ones you found, with a hint for the others.
 
 ## Slap the pilot
 
@@ -120,7 +143,7 @@ You get points for staying on the line, for good decisions, repairs, things you
 catch, flying close to a storm, and for the landing. Every 2 good things in a row
 make the combo go up, to 5 times the points at most, and one bad ending puts it
 back to 1. The same kind sentence only works well once, then Gary has heard it
-before. There are 21 stickers to collect, and they are saved in your browser
+before. There are 23 stickers to collect, and they are saved in your browser
 together with your best flight.
 
 ## Bring friends
@@ -239,6 +262,11 @@ and in `index.html` if you use your own domain.
   don't hear your friends, because Gary would take their words as orders.
 - `src/scene/friends.ts` and `src/scene/wardrobe.ts` make the friends and what
   they wear.
+- `src/game/hazards.ts` has the things in the way and who chases you, and
+  `src/game/endings.ts` has the 56 endings. `src/scene/wild.ts` has their models,
+  `src/scene/encounters.ts` moves them during the flight and
+  `src/scene/finale.ts` builds the last scene. The picture from the nose is a
+  second camera in the same 3D world.
 - `src/game/crew.ts` has the jobs, the pranks and the endings, and `src/crew/` is
   what the friends see. At the end the player's game sends the last scene
   through Convex, and every phone draws it by itself. The 3D cockpit loads after the page, and a browser

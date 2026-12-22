@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T02:22:39Z
-- **Last updated:** 2026-12-22T12:50:15Z
+- **Last updated:** 2026-12-22T13:26:31Z
 
 ## Partner evidence
 
@@ -347,3 +347,23 @@ in them to a pretend server, and none of the three was in what arrived. One page
 sends 5 errors at most. I also changed the icon to the shouting O from the title.
 No Convex feature changed in this step (`src/report.ts`, `src/sentry.ts`,
 `src/clean.ts`, `vite.config.ts`, `public/icon.png`).
+
+### 2026-12-22 - things in the way and 56 endings
+I played it a few times and every flight felt the same, because a good player
+always landed on the same runway with the same two endings. Now there are 6
+things to fly around, 4 that chase you when you are too low or too high, and 56
+endings with 10 new kinds of places, like the back of a whale or a pink moon. The
+order is random on every flight, and an ending you have not seen comes first. A
+small camera in the nose shows what is in front, and "dodge" is a new word for
+Gary. He has 25 new recorded lines.
+
+I let a player made of code fly 100 times with quick answers: 81 flights reach
+the runway, 13 the grass, and the rest end somewhere else. With slow answers it
+is 43 and 31, so the game is harder than before. In a row of 20 flights it now
+sees 12 or more different endings. I looked at the new scenes on computer and
+phone sizes, and a friend in a second tab saw the same radar and the same whale.
+I have not tried it with real people yet. Convex features: schema, mutation,
+realtime query (`src/game/hazards.ts`, `src/game/endings.ts`,
+`src/scene/wild.ts`, `src/scene/encounters.ts`, `src/scene/finale.ts`,
+`src/ui/NoseCam.tsx`, `src/ui/Album.tsx`, `convex/schema.ts`, `convex/rooms.ts`,
+`convex/landings.ts`).

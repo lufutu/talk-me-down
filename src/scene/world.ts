@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { Extra } from "../game/endings.ts";
+import { HAZARDS, type Hazard } from "../game/hazards.ts";
 import type { Outcome } from "../game/landing.ts";
 import { ISLAND, RUNWAY, type Plane } from "../game/plane.ts";
 import {
@@ -22,12 +24,15 @@ import {
   flowerBed,
   palmTree,
 } from "./outdoors.ts";
+import { buildEncounters } from "./encounters.ts";
+import { buildFinale, SETTINGS } from "./finale.ts";
 import { buildSea } from "./sea.ts";
 import { buildShowers } from "./falling.ts";
 import { LOOKS, type Sky } from "./skies.ts";
 
 const FEET = 0.3048;
 const RAD = Math.PI / 180;
+const HALF = Math.PI / 2;
 const CLOUDS = 46;
 const CLOUD_BOX = 5200;
 const DROP_BOX = 30;
@@ -169,6 +174,7 @@ export function buildWorld() {
   /** The ground, and its color without snow. */
   const grounds: [THREE.MeshLambertMaterial, THREE.Color][] = [];
   const snowy = new THREE.Color("#eef4fa");
+  const flats: THREE.Object3D[] = [];
   const land = (inset: number, y: number, color: string) => {
     const shape = new THREE.Shape();
     const w = ISLAND.halfWidth - inset;
@@ -190,6 +196,7 @@ export function buildWorld() {
     flat.position.set(0, y, middle);
     flat.receiveShadow = true;
     scene.add(flat);
+    flats.push(flat);
   };
   land(-45, -0.8, "#8fd6dc");
   land(0, -0.45, "#f3dfae");
@@ -315,6 +322,13 @@ export function buildWorld() {
 
   const gary = buildGary({ legs: true });
   stage.add(gary.root);
+  const encounters = buildEncounters(scene, plane);
+  const finale = buildFinale(stage, plane);
+  /** Everything that is not there on the moon. */
+  const earth = [sea, clouds, runway, palms, ...flats];
+  const showEarth = (there: boolean) => {
+    for (const thing of earth) thing.visible = there;
+  };
 
   let clock = 0;
   const showers = buildShowers(random);
@@ -552,8 +566,11 @@ export function buildWorld() {
     dt: number,
     look: Sky,
   ) => {
-    fishOn(camera, wind, dt, look.fish);
-    showers.update(wind, dt, look);
+    // There is no weather on the moon
+    const dry = !sea.visible;
+    for (const part of showers.parts) part.visible = !dry;
+    fishOn(camera, wind, dt, dry ? 0 : look.fish);
+    if (!dry) showers.update(wind, dt, look);
   };
 
   // Lightning: a crooked line that is there for a moment
@@ -709,21 +726,61 @@ export function buildWorld() {
     follow(state.x, state.z);
   };
 
+  /** The small camera in the nose of the plane, which follows what is ahead. */
+  const lookAhead = (
+    camera: THREE.PerspectiveCamera,
+    { x, z, altitude, roll }: Plane,
+    spot: Hazard,
+  ) => {
+    camera.position.set(x, Math.max(4, altitude * FEET), z);
+    const { wide } = HAZARDS[spot.kind];
+    const middle = Math.max(0, ((spot.low + spot.high) / 2) * FEET);
+    const away = Math.hypot(spot.x - x, z - spot.z);
+    camera.lookAt(spot.x, middle, spot.z);
+    camera.rotateZ(-roll * RAD * 0.6);
+    // Zooms in on what is still far away
+    const tall = Math.max(
+      wide * (spot.kind === "flock" ? 0.3 : 0.8),
+      (spot.high - spot.low) * FEET * 0.5,
+    );
+    const fov = (2 * Math.atan((tall * 1.7) / Math.max(1, away))) / RAD;
+    camera.fov = THREE.MathUtils.clamp(fov, 9, 62);
+    camera.updateProjectionMatrix();
+  };
+
   /** `since` is seconds after touchdown. The plane slides, then Gary gets out. */
   const showArrival = (
     camera: THREE.PerspectiveCamera,
     state: Plane,
-    outcome: Outcome,
-    gearDown: boolean,
-    since: number,
-    dt: number,
-    mouth: number | null,
-    withCow: boolean,
-    friends: number,
+    {
+      outcome,
+      extras,
+      gearDown,
+      since,
+      dt,
+      mouth,
+      withCow,
+      friends,
+    }: {
+      outcome: Outcome;
+      extras: Extra[];
+      gearDown: boolean;
+      since: number;
+      dt: number;
+      mouth: number | null;
+      withCow: boolean;
+      friends: number;
+    },
   ) => {
     clock += dt;
-    const stuck = outcome === "mountain";
-    const wet = !stuck && outcome !== "runway" && outcome !== "grass";
+    const setting = SETTINGS[outcome];
+    const { base } = setting;
+    const stuck = setting.on === "rock";
+    const wet = setting.on === "sea";
+    const roof = wet || setting.on === "air";
+    encounters.clear();
+    showEarth(outcome !== "space");
+    if (outcome === "space") bulbs.visible = rainbow.visible = false;
     plane.visible = stage.visible = true;
     sun.castShadow = true;
     // The mountain does not let anybody slide
@@ -736,46 +793,50 @@ export function buildWorld() {
     forward.set(Math.sin(state.heading), 0, -Math.cos(state.heading));
     right.set(Math.cos(state.heading), 0, Math.sin(state.heading));
     const stop = new THREE.Vector3(state.x, 0, state.z);
-    const bounce = stuck
-      ? 0
-      : Math.max(0, Math.sin(Math.min(1, since / 1.1) * Math.PI * 2)) *
-        (1 - slide) *
-        5;
+    const bounce =
+      stuck || setting.on === "air"
+        ? 0
+        : Math.max(0, Math.sin(Math.min(1, since / 1.1) * Math.PI * 2)) *
+          (1 - slide) *
+          5;
     const rest = stuck
       ? STUCK
-      : wet
-        ? -0.75 + Math.sin(clock * 1.4) * 0.14
+      : roof
+        ? setting.rest + Math.sin(clock * 1.4) * 0.14
         : gearDown
           ? 3.1
           : 1.55;
     plane.position.copy(stop).addScaledVector(forward, travel);
-    plane.position.y = rest + bounce;
+    plane.position.y = base + rest + bounce;
     plane.rotation.set(
       stuck
         ? 0.05 + shiver * 0.07 + Math.sin(clock * 1.3) * 0.008
-        : wet
-          ? -0.045 + Math.sin(clock * 1.1) * 0.025
-          : outcome === "grass"
-            ? 0.05
-            : 0,
+        : roof
+          ? setting.nose +
+            Math.sin(clock * 1.1) * (outcome === "peak" ? 0.075 : 0.025)
+          : setting.nose,
       -state.heading,
-      (wet ? 0.05 + Math.sin(clock * 0.9) * 0.04 : gearDown ? 0 : 0.09) -
+      (roof ? 0.04 + Math.sin(clock * 0.9) * 0.03 : gearDown ? 0 : 0.09) -
         state.roll * RAD * (1 - slide),
       "YXZ",
     );
-    wheels.visible = gearDown;
+    // On the moon it has to stand on something
+    wheels.visible = gearDown && outcome !== "space";
     for (const prop of props) prop.rotation.z += dt * 40 * (1 - slide);
 
-    stage.position.copy(stop);
+    stage.position.copy(stop).setY(base);
     stage.rotation.y = -state.heading;
     // In here -z is the way the plane points and +x is its right side.
-    airport.visible = grove.visible = flowers.visible = !wet && !stuck;
+    airport.visible = grove.visible = flowers.visible = !roof && !stuck;
+    // The shark needs the room, and has legs to show
+    if (extras.includes("shark")) flowers.visible = false;
     if (stuck) {
       const { mountain: rock, broken } = mountain ?? callMountain();
       rock.visible = true;
       broken.visible = after > 0;
     } else if (mountain) mountain.mountain.visible = false;
     crumble(after);
+    finale.show(outcome, extras, clock, Math.max(0, since - 1.6));
     airport.position.set(-88, 0, 14);
     airport.rotation.y = Math.PI / 2 - 0.45;
     grove.position.set(-32, 0, 0);
@@ -788,12 +849,13 @@ export function buildWorld() {
     gary.root.visible = since > 2.2;
     const pop = Math.min(1, Math.max(0, since - 2.2) / 0.35);
     gary.root.scale.setScalar(0.92 * (pop + Math.sin(pop * Math.PI) * 0.25));
-    if (wet) gary.root.position.set(1.4, 4.7 + plane.position.y - 0.35, 0.8);
+    const deck = plane.position.y - base;
+    if (roof) gary.root.position.set(1.4, 4.7 + deck - 0.35, 0.8);
     // On the roof of the plane, or next to it
     else if (stuck) gary.root.position.set(0.2, STUCK + 4.95, 2.4);
     else gary.root.position.set(10, 3.32, -2.5);
     gary.root.rotation.y = Math.PI / 2 + (stuck ? -0.45 : 0.5);
-    if (wet) line(plane.position.y + 1.03, ON_THE_ROOF, gary.root.rotation.y);
+    if (roof) line(deck + 1.03, ON_THE_ROOF, gary.root.rotation.y);
     else if (stuck) line(STUCK + 1.63, ON_THE_LEDGE, gary.root.rotation.y);
     else line(0, ON_THE_GRASS, gary.root.rotation.y);
     gary.update(dt, {
@@ -810,18 +872,31 @@ export function buildWorld() {
     });
 
     const tall = camera.aspect < 0.9;
-    const near = (tall ? 1.5 : 1) * (friends ? (stuck ? 1.32 : 1.18) : 1);
+    const near =
+      (tall ? (roof ? 1.8 : 1.5) : 1) * (friends ? (stuck ? 1.32 : 1.18) : 1);
     // Look at a stuck plane from behind, because its nose is in the rock
-    const orbit = (stuck ? 0.56 : -0.62) + Math.sin(clock * 0.12) * 0.09;
-    const far = (stuck ? 28 : 23) * near;
+    const orbit = setting.orbit + Math.sin(clock * 0.12) * 0.09;
+    // Steps back when there is more to see than a plane
+    const crowd = setting.on === "land" && extras.length > 0;
+    const wide = crowd ? 28.5 : setting.far;
+    const far = wide * near;
     const eye = stop
       .clone()
       .addScaledVector(forward, -Math.sin(orbit) * far)
       .addScaledVector(right, Math.cos(orbit) * far);
-    const lift = stuck ? 5.2 : 0;
-    camera.position.set(eye.x, 5.4 + lift + (near - 1) * 9, eye.z);
+    const [aside, up, back] = crowd ? [0, 3.4, -2.4] : setting.aim;
+    const lift = stuck ? 5.2 : base + up - 2.9;
+    camera.position.set(
+      eye.x,
+      5.4 + lift + (near - 1) * 9 + (wide - 23) * 0.16,
+      eye.z,
+    );
+    const goal = stop
+      .clone()
+      .addScaledVector(right, aside)
+      .addScaledVector(forward, -back);
     const aim =
-      since < 2.4 ? plane.position.clone().lerp(stop, slide) : stop.clone();
+      since < 2.4 ? plane.position.clone().lerp(goal, slide) : goal.clone();
     // Leave room for the ledge with the cow
     if (stuck) aim.addScaledVector(right, 4).addScaledVector(forward, 4);
     aim.y = 2.9 + lift + shiver * 0.35;
@@ -838,7 +913,7 @@ export function buildWorld() {
         .clone()
         .addScaledVector(right, middle.x)
         .addScaledVector(forward, -middle.z)
-        .setY(middle.y - 1.4);
+        .setY(base + middle.y - 1.4);
       const away = 19 + friends * 2.8;
       const close = group
         .clone()
@@ -851,9 +926,28 @@ export function buildWorld() {
     }
     camera.lookAt(aim);
     standRainbow(camera);
-    saucer.visible = false;
+    saucer.visible = outcome === "space" || extras.includes("saucer");
+    if (saucer.visible) {
+      // Hovers over the plane, and everybody inside waves
+      const beside = outcome === "space" ? [-7, 9.5, -5] : [-6, 8.6, -4];
+      saucer.scale.setScalar(outcome === "space" ? 1.7 : 1.5);
+      saucer.position
+        .copy(stop)
+        .addScaledVector(right, beside[0])
+        .addScaledVector(forward, -beside[2])
+        .setY(base + beside[1] + Math.sin(clock * 1.6) * 0.35);
+      saucer.rotation.set(
+        Math.sin(clock * 1.2) * 0.08,
+        HALF - state.heading - 0.5,
+        Math.sin(clock * 1.7) * 0.08,
+      );
+      lampsOfSaucer.emissiveIntensity = 0.6 + Math.sin(clock * 10) * 0.6;
+      crew.forEach((alien, i) => {
+        alien.rotation.z = Math.sin(clock * 5 + i * 2) * 0.18;
+      });
+    }
     // The cow comes to look at what landed on its runway
-    const grazing = (withCow || stuck) && !wet;
+    const grazing = (withCow || stuck) && !roof;
     if (grazing) {
       const { root, live } = cow ?? callCow();
       live(clock);
@@ -867,13 +961,14 @@ export function buildWorld() {
     if (cow) cow.root.visible = grazing;
     sun.position
       .copy(stop)
+      .setY(base)
       .add(
         new THREE.Vector3(38, 62, 30).applyAxisAngle(
           new THREE.Vector3(0, 1, 0),
           -state.heading,
         ),
       );
-    sun.target.position.copy(stop);
+    sun.target.position.copy(stop).setY(base);
     follow(stop.x, stop.z);
   };
 
@@ -883,6 +978,12 @@ export function buildWorld() {
     stage,
     ground,
     lookFromCockpit,
+    lookAhead,
+    fly(...flight: Parameters<typeof encounters.fly>) {
+      showEarth(true);
+      encounters.fly(...flight);
+    },
+    chase: encounters.chase,
     showArrival,
     wear,
     rainOn,

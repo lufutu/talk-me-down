@@ -101,6 +101,12 @@ function Live({
         closest: 1,
         passed: false,
       })),
+      hazards: (board.hazards ?? []).map((hazard) => ({
+        ...hazard,
+        age: 9,
+        passed: false,
+      })),
+      chaser: board.chaser ?? null,
     });
   });
   return (

@@ -1,9 +1,22 @@
+import { ENDINGS, type EndingKey } from "./endings.ts";
+import type { ChaserKey, HazardKind } from "./hazards.ts";
 import { ISLAND, RUNWAY, sinkRate, type Plane } from "./plane.ts";
 
+/** Where a flight ends. The ending says how, and there are more of those. */
 export type Outcome =
-  "runway" | "grass" | "water" | "fuel" | "missed" | "mountain";
+  | "runway"
+  | "grass"
+  | "water"
+  | "fuel"
+  | "missed"
+  | "mountain"
+  | HazardKind
+  | ChaserKey;
+/** Ends that come before the ground does. */
+export type Early = Exclude<Outcome, "runway" | "grass" | "water">;
 export type Result = {
   outcome: Outcome;
+  ending: EndingKey;
   title: string;
   /** One line about what went wrong, or right. */
   note: string;
@@ -31,39 +44,30 @@ export function judge(
   panic: number,
   gearDown: boolean,
   broken: number,
-  early?: "fuel" | "missed" | "mountain",
+  early?: Early,
 ): Result {
   const trust = Math.round(100 - panic);
-  const wet = (outcome: Outcome, title: string, note: string): Result => ({
+  const lost = (outcome: Outcome, ending: EndingKey): Result => ({
     outcome,
-    title,
-    note,
+    ending,
+    title: ENDINGS[ending].title,
+    note: ENDINGS[ending].note,
     score: 0,
     grade: "F",
     trust,
     hedges: 0,
   });
-  if (early === "fuel")
-    return wet("fuel", "Out of fuel.", "The plane is a boat now.");
-  if (early === "mountain")
-    return wet(
-      "mountain",
-      "Parked. In a mountain.",
-      "The runway was in front of it. All 2,400 metres.",
-    );
-  if (early === "missed")
-    return wet("missed", "Wrong way.", "The airport was back there.");
+  if (early) return lost(early, early === "missed" ? "wrong_way" : early);
 
   const { x, z, roll, heading } = plane;
   const onIsland =
     Math.abs(x) < ISLAND.halfWidth && z < ISLAND.near && z > ISLAND.far;
-  if (!onIsland)
-    return wet("water", "Landed. Wet.", "That was the sea, not the runway.");
+  if (!onIsland) return lost("water", "wet");
 
   const sink = sinkRate(plane);
   const onRunway =
     Math.abs(x) < RUNWAY.halfWidth && z < 60 && z > -RUNWAY.length;
-  const lost: [number, string][] = [
+  const faults: [number, string][] = [
     [
       onRunway ? 0 : 14 + Math.min(26, over(Math.abs(x), 45) / 12),
       "The runway was right there. Next to you.",
@@ -84,21 +88,22 @@ export function judge(
     [Math.min(24, broken * 8), "Part of the plane is still on fire."],
     [panic * 0.12, "Gary will need a very long holiday."],
   ];
-  const total = lost.reduce((sum, [points]) => sum + points, 0);
+  const total = faults.reduce((sum, [points]) => sum + points, 0);
   const score = Math.max(0, Math.round(100 - total));
-  const worst = lost.reduce((a, b) => (b[0] > a[0] ? b : a));
-  const title =
+  const worst = faults.reduce((a, b) => (b[0] > a[0] ? b : a));
+  const ending =
     sink > 35
-      ? "Landed. In pieces."
+      ? "pieces"
       : !onRunway
-        ? "Landed. Nearby."
+        ? "nearby"
         : score >= 82
-          ? "Landed. Really."
-          : "Landed. Sort of.";
+          ? "really"
+          : "sort_of";
   return {
     outcome: onRunway ? "runway" : "grass",
-    title,
-    note: worst[0] < 8 ? "Gary is telling everyone he did it alone." : worst[1],
+    ending,
+    title: ENDINGS[ending].title,
+    note: worst[0] < 8 ? ENDINGS.really.note : worst[1],
     score,
     grade: GRADES.find(([least]) => score >= least)![1],
     trust,

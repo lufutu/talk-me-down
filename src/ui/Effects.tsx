@@ -2,7 +2,9 @@ import { useImperativeHandle, useState, type Ref } from "react";
 import type { Moment } from "../game/game.ts";
 
 type Pop = { id: number; text: string; bad: boolean; x: number; y: number };
-export type PopsHandle = { show: (moment: Moment | "phew") => void };
+export type PopsHandle = {
+  show: (moment: Moment | "phew", name?: string) => void;
+};
 
 /** A word, whether it is bad news, and where it shows in % of the screen. */
 const WORDS: Partial<
@@ -34,18 +36,26 @@ const WORDS: Partial<
   boo: ["BOO!", false, 50, 40],
   slip: ["OOPS!", true, 38, 52],
   terrain: ["MOUNTAIN!", true, 50, 30],
+  hazard: ["LOOK OUT!", true, 50, 56],
+  bump: ["BUMP!", true, 50, 36],
+  chase: ["RUN!", true, 36, 40],
+  bite: ["CHOMP!", true, 36, 30],
+  escape: ["BYE BYE!", false, 40, 34],
 };
 
 /** Big words that jump out of the picture, like in a comic. */
 export function Pops({ ref }: { ref: Ref<PopsHandle> }) {
   const [pops, setPops] = useState<Pop[]>([]);
   useImperativeHandle(ref, () => ({
-    show(moment) {
+    show(moment, name) {
       const word = WORDS[moment];
       if (!word) return;
       const [text, bad, x, y] = word;
       const id = Math.random();
-      setPops((all) => [...all.slice(-3), { id, text, bad, x, y }]);
+      setPops((all) => [
+        ...all.slice(-3),
+        { id, text: name ?? text, bad, x, y },
+      ]);
     },
   }));
   return (

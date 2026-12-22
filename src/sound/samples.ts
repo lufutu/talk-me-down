@@ -1,4 +1,6 @@
 import type { Thing } from "../game/crew.ts";
+import type { ChaserKey, HazardKind } from "../game/hazards.ts";
+import type { Outcome } from "../game/landing.ts";
 import type { Emote } from "../game/looks.ts";
 import type { Weather } from "../game/modes.ts";
 
@@ -107,4 +109,77 @@ export const EMOTE_SAMPLES: Record<Emote, Sample | null> = {
   spin: "spin",
   laugh: "laugh",
   faint: "faint",
+};
+
+type Noise = [sample: Sample, rate: number];
+/** What is in the way, once it can be heard. */
+export const HAZARD_SAMPLES: Record<HazardKind, Noise[]> = {
+  jet: [["turbo", 1.2]],
+  flock: [
+    ["goose", 1.1],
+    ["goose", 0.9],
+  ],
+  peak: [["clang", 0.7]],
+  balloon: [["balloon", 1]],
+  blimp: [["foghorn", 1.2]],
+  whale: [
+    ["foghorn", 0.6],
+    ["splash", 0.8],
+  ],
+};
+/** Who is after the plane. */
+export const CHASER_SAMPLES: Record<ChaserKey, Noise[]> = {
+  shark: [["splash", 1.1]],
+  kraken: [["slip", 0.6]],
+  space: [["ufo", 1]],
+  cloud: [
+    ["gust", 0.9],
+    ["thunder", 1.1],
+  ],
+};
+/** How the flight ends when it ends somewhere else. */
+export const END_SAMPLES: Partial<Record<Outcome, Noise[]>> = {
+  jet: [
+    ["clang", 0.8],
+    ["honk", 1],
+  ],
+  flock: [
+    ["goose", 1],
+    ["goose", 1.2],
+    ["cheer", 1],
+  ],
+  peak: [
+    ["crash", 1],
+    ["boing", 0.8],
+  ],
+  balloon: [
+    ["balloon", 0.8],
+    ["cheer", 1.1],
+  ],
+  blimp: [
+    ["boing", 0.7],
+    ["foghorn", 1.2],
+  ],
+  whale: [
+    ["splash", 0.8],
+    ["foghorn", 0.6],
+  ],
+  shark: [
+    ["splash", 1],
+    ["clunk", 0.6],
+    ["scream", 1],
+  ],
+  kraken: [
+    ["splash", 0.9],
+    ["slip", 0.6],
+    ["boing", 0.7],
+  ],
+  space: [
+    ["ufo", 0.8],
+    ["sparkle", 1],
+  ],
+  cloud: [
+    ["thunder", 1],
+    ["gust", 0.8],
+  ],
 };

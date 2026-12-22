@@ -23,6 +23,7 @@ export const actionValidator = v.union(
   v.literal("look_out"),
   v.literal("wake"),
   v.literal("slap"),
+  v.literal("dodge"),
   // Any answer to the repair manual
   v.literal("fix"),
   // Any choice in a situation
@@ -36,6 +37,18 @@ export const outcomeValidator = v.union(
   v.literal("fuel"),
   v.literal("missed"),
   v.literal("mountain"),
+  // Things in the way
+  v.literal("jet"),
+  v.literal("flock"),
+  v.literal("peak"),
+  v.literal("balloon"),
+  v.literal("blimp"),
+  v.literal("whale"),
+  // Who comes when the plane is too low or too high
+  v.literal("shark"),
+  v.literal("kraken"),
+  v.literal("space"),
+  v.literal("cloud"),
 );
 
 export const modeValidator = v.union(
@@ -205,6 +218,21 @@ export const motionValidator = v.object({
   panic: v.number(),
 });
 
+/** What is in the way or after the plane, for the radar of the crew. */
+const hazardValidator = v.union(
+  v.literal("jet"),
+  v.literal("flock"),
+  v.literal("peak"),
+  v.literal("balloon"),
+  v.literal("blimp"),
+  v.literal("whale"),
+);
+const chaserValidator = v.union(
+  v.literal("shark"),
+  v.literal("kraken"),
+  v.literal("space"),
+  v.literal("cloud"),
+);
 /** What the crew sees of a flight, next to the plane itself. */
 export const boardValidator = v.object({
   flight: v.number(),
@@ -269,6 +297,23 @@ export const boardValidator = v.object({
       drift: v.number(),
     }),
   ),
+  /** What is in the way. Older games do not send it. */
+  hazards: v.optional(
+    v.array(
+      v.object({
+        kind: hazardValidator,
+        x: v.number(),
+        z: v.number(),
+        low: v.number(),
+        high: v.number(),
+        drift: v.number(),
+      }),
+    ),
+  ),
+  /** Who is after the plane, and how near, from 0 to 1. */
+  chaser: v.optional(
+    v.union(v.null(), v.object({ key: chaserValidator, near: v.number() })),
+  ),
   ending: v.union(
     v.null(),
     v.object({
@@ -282,6 +327,8 @@ export const boardValidator = v.object({
         v.object({
           title: v.string(),
           note: v.string(),
+          /** Which of the endings it is, for what stands around the plane. */
+          ending: v.optional(v.string()),
           trust: v.number(),
           x: v.number(),
           z: v.number(),

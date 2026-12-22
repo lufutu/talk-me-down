@@ -16,6 +16,7 @@ import { Names } from "./crew/Talk";
 import { kindness, nextOrder } from "./game/coach";
 import type { Place, Thing } from "./game/crew";
 import { Game, type Moment } from "./game/game";
+import type { ChaserKey } from "./game/hazards";
 import type { Result } from "./game/landing";
 import { CLIPS } from "./game/lines";
 import { MODES } from "./game/modes";
@@ -35,6 +36,7 @@ import {
   Wave,
   type DialsHandle,
 } from "./ui/Hud";
+import { NoseCam } from "./ui/NoseCam";
 import { Quick, type Controls } from "./ui/Quick";
 import { Radar, type RadarHandle } from "./ui/Radar";
 import { addFlight, readRecords } from "./ui/records";
@@ -70,7 +72,15 @@ function savedChoice(): Choice {
   }
   return { mode: "normal" };
 }
-const newGame = ({ mode }: Choice) => new Game(Math.random, { mode });
+/** The endings that this player has not seen yet come first. */
+const newGame = ({ mode }: Choice) =>
+  new Game(Math.random, { mode, known: new Set(readRecords().endings) });
+const CHASED: Record<ChaserKey, string> = {
+  shark: "SHARK!",
+  kraken: "TENTACLES!",
+  space: "ALIENS!",
+  cloud: "GRUMPY!",
+};
 /** Orders with a button, which waves instead of a written hint. */
 const HAS_BUTTON =
   /^(Turn|Straighten|Pull up|Push|Level|Slap|Wheels|Slow|Boo|Hold|Put it)/;
@@ -115,6 +125,7 @@ function look(flight: Game) {
     united: flight.united,
     situation: situation && { ...situation },
     repair: repair && { ...repair },
+    threat: flight.threat,
   };
 }
 
@@ -177,6 +188,7 @@ export default function App() {
   const turnHadOrder = useRef(false);
   const dials = useRef<DialsHandle>(null);
   const radar = useRef<RadarHandle>(null);
+  const nose = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const slow = useRef(0);
@@ -244,7 +256,14 @@ export default function App() {
       }
       for (const moment of moments) {
         sound.play(moment, flight.skies);
-        pops.current?.show(moment);
+        const { chaser } = flight;
+        pops.current?.show(
+          moment,
+          moment === "chase" && chaser ? CHASED[chaser.key] : undefined,
+        );
+        if (moment === "chase" && chaser) sound.chase(chaser.key);
+        const newest = flight.hazards.at(-1);
+        if (moment === "hazard" && newest) sound.hazard(newest.kind);
         if (moment === "situation" && flight.situation)
           sound.trouble(flight.situation.key);
         slow.current = 1;
@@ -312,6 +331,8 @@ export default function App() {
             fresh: added.fresh,
             best: added.records.best,
             isBest: added.isBest,
+            endings: added.records.endings.length,
+            isNew: added.isNew,
           });
           void recordLanding({
             outcome,
@@ -377,6 +398,10 @@ export default function App() {
     flushSync(() => setRoom({ code, hostKey }));
     invitation.current?.showModal();
   };
+  const peek = useCallback(
+    () => nose.current?.getBoundingClientRect() ?? null,
+    [],
+  );
   const mouth = useCallback(() => sound.mouth(), [sound]);
   const ding = useCallback(() => sound.play("beep"), [sound]);
 
@@ -492,6 +517,7 @@ export default function App() {
         running={flying}
         onFrame={onFrame}
         mouth={mouth}
+        peek={peek}
         people={crew}
         onCast={onCast}
         level={party.level}
@@ -573,6 +599,15 @@ export default function App() {
             </div>
           </div>
 
+          {shown.threat && (
+            <div className="absolute top-81 left-3 flat:top-24 flat:left-1/2 flat:-translate-x-1/2 big:top-33 big:left-1/2 big:-translate-x-1/2">
+              <NoseCam
+                ref={nose}
+                threat={shown.threat}
+                onDodge={voice ? undefined : () => send("dodge")}
+              />
+            </div>
+          )}
           <div className="mx-auto flex w-full max-w-4xl shrink-0 flex-col items-center gap-2">
             {shown.reels && !situation && !repair && (
               <Reels skies={shown.skies} twist={shown.twist} onStop={ding} />

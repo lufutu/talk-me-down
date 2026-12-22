@@ -3,12 +3,14 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Game, Moment } from "../game/game.ts";
 import { drawn } from "../loading.ts";
+import { extrasOf } from "../game/endings.ts";
 import type { Outcome } from "../game/landing.ts";
 import type { Emote, Look } from "../game/looks.ts";
 import { buildCockpit } from "./cockpit.ts";
 import { buildCrew, type Cast, type Passenger } from "./friends.ts";
 import { damp, dispose } from "./kit.ts";
 import type { Mood, PilotMood } from "./people.ts";
+import { SETTINGS } from "./finale.ts";
 import { buildSky } from "./skies.ts";
 import { buildWorld } from "./world.ts";
 
@@ -37,6 +39,11 @@ const KICKS: Partial<Record<Moment, number>> = {
   slip: 0.35,
   terrain: 0.6,
   close: 0.4,
+  hazard: 0.35,
+  bump: 0.9,
+  chase: 0.55,
+  bite: 0.9,
+  escape: 0.2,
 };
 /** Seconds that time almost stands still when the hand lands. */
 const HOLD = 0.13;
@@ -53,6 +60,16 @@ const AFTERWARDS: Record<Outcome, typeof WET> = {
   fuel: WET,
   missed: WET,
   mountain: { moves: ["faint", "laugh", "wave", "faint"], rest: 8 },
+  jet: { moves: ["wave", "jump", "wave", "laugh"], rest: 6 },
+  flock: { moves: ["dance", "wave", "jump", "dance"], rest: 6 },
+  peak: { moves: ["faint", "wave", "faint", "laugh"], rest: 8 },
+  balloon: { moves: ["wave", "dance", "laugh", "wave"], rest: 7 },
+  blimp: { moves: ["laugh", "dance", "wave", "spin"], rest: 7 },
+  whale: { moves: ["dance", "jump", "wave", "spin"], rest: 6 },
+  shark: { moves: ["faint", "jump", "faint", "wave"], rest: 6 },
+  kraken: { moves: ["laugh", "faint", "wave", "dance"], rest: 7 },
+  space: { moves: ["jump", "spin", "dance", "jump"], rest: 5 },
+  cloud: { moves: ["laugh", "faint", "wave", "laugh"], rest: 7 },
 };
 
 const NOBODY: Passenger[] = [];
@@ -68,6 +85,7 @@ export function Stage({
   draft = null,
   onCast,
   level,
+  peek,
 }: {
   game: RefObject<Game>;
   /** False on the title screen, where the plane flies on by itself. */
@@ -84,12 +102,14 @@ export function Stage({
   onCast?: (cast: Cast | null) => void;
   /** How loud a friend talks, 0 to 1. */
   level?: (name: string) => number;
+  /** Where the page shows the camera in the nose of the plane. */
+  peek?: () => DOMRect | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ running, onFrame, mouth, people, draft, level });
+  const live = useRef({ running, onFrame, mouth, people, draft, level, peek });
   useEffect(() => {
-    live.current = { running, onFrame, mouth, people, draft, level };
-  }, [running, onFrame, mouth, people, draft, level]);
+    live.current = { running, onFrame, mouth, people, draft, level, peek };
+  }, [running, onFrame, mouth, people, draft, level, peek]);
 
   useEffect(() => {
     const element = host.current!;
@@ -124,6 +144,7 @@ export function Stage({
 
     const inside = new THREE.PerspectiveCamera(40, 1, 0.1, 40);
     const outside = new THREE.PerspectiveCamera(40, 1, 0.5, 26000);
+    const ahead = new THREE.PerspectiveCamera(42, 1, 2, 26000);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     onCast?.({
       act: (emote, name) => {
@@ -262,23 +283,26 @@ export function Stage({
         const shift = t * t * (3 - 2 * t);
         // In the mountain they stand on the tail, close to the card.
         const tail = people.length > 0 && result.outcome === "mountain";
+        const extras = extrasOf(result.ending);
+        const { on } = SETTINGS[result.outcome];
+        const big = on === "air" || on === "sea";
         const [x, y] = wide
           ? [h < 512 || tail ? -0.3 : -0.2, 0]
           : people.length
             ? [0, 0.26]
-            : [-0.3, 0.2];
+            : // Gary alone stands left of the middle, big scenes do not
+              [big ? -0.02 : extras.length ? -0.14 : -0.3, 0.2];
         outside.setViewOffset(w, h, w * x * shift, h * y * shift, w, h);
-        world.showArrival(
-          outside,
-          plane,
-          result.outcome,
-          current.gearDown,
+        world.showArrival(outside, plane, {
+          outcome: result.outcome,
+          extras,
+          gearDown: current.gearDown,
           since,
           dt,
-          live.current.mouth(),
-          current.cow,
-          people.length,
-        );
+          mouth: live.current.mouth(),
+          withCow: current.cow,
+          friends: people.length,
+        });
         landed.update(dt, {
           panic: 0,
           tall: !wide,
@@ -404,8 +428,11 @@ export function Stage({
         world.lookFromCockpit(outside, inside, plane);
         const visitors =
           situation?.key === "ufo" ||
-          (ending?.key === "ufo" && ending.since < 3);
+          (ending?.key === "ufo" && ending.since < 3) ||
+          current.chaser?.key === "space";
         world.visit(outside, visitors, dt);
+        world.fly(current.hazards, plane, dt);
+        world.chase(outside, current.chaser, dt);
         // The drops come towards the window, slower than they really would.
         const { heading, speed } = plane;
         air.set(
@@ -417,6 +444,22 @@ export function Stage({
         renderer.render(world.scene, outside);
         renderer.clearDepth();
         renderer.render(cockpit.scene, inside);
+        // The camera in the nose, in its frame on the page
+        const { threat } = current;
+        const frame = threat && live.current.peek?.();
+        if (frame) {
+          const all = element.getBoundingClientRect();
+          const [x, y] = [frame.left - all.left, all.bottom - frame.bottom];
+          ahead.aspect = frame.width / Math.max(1, frame.height);
+          world.lookAhead(ahead, plane, threat.spot);
+          renderer.setViewport(x, y, frame.width, frame.height);
+          renderer.setScissor(x, y, frame.width, frame.height);
+          renderer.setScissorTest(true);
+          renderer.clear();
+          renderer.render(world.scene, ahead);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, all.width, all.height);
+        }
       }
       drawn();
       live.current.onFrame(dt, moments);

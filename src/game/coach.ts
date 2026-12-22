@@ -1,24 +1,24 @@
 import type { Game } from "./game.ts";
+import { course, eta, nextUp, onCourse, zoneOf } from "./hazards.ts";
+import type { Spot, Way } from "./hazards.ts";
 import { turnRate, type Plane } from "./plane.ts";
 import { repairOrder } from "./repairs.ts";
 import { SITUATIONS } from "./situations.ts";
 
-/** How high the plane should be right now to reach the start of the runway. */
-export const idealAltitude = (z: number) => Math.max(0, (z + 350) * 0.2007);
-
-/** The heading that brings the plane back to the runway line. */
-export const idealHeading = ({ x, speed }: Plane, wind: number) =>
-  Math.max(-0.45, Math.min(0.45, -x / 1100)) - wind / (speed * 0.514);
-
-/** What a real pilot does with the controls. */
-export function flyWell(plane: Plane, wind: number) {
+/** What a real pilot does with the controls. He sees what is in the way, too. */
+export function flyWell(
+  plane: Plane,
+  wind: number,
+  spots: readonly (Spot & { way: Way | null })[] = [],
+) {
   const limit = (value: number, low: number, high: number) =>
     Math.max(low, Math.min(high, value));
-  const off = idealHeading(plane, wind) - plane.heading - turnRate(plane) * 1.5;
-  const high = plane.altitude - idealAltitude(plane.z);
+  const { heading, altitude, way } = course(plane, wind, spots);
+  const off = heading - plane.heading - turnRate(plane) * 1.5;
+  const high = plane.altitude - altitude;
   plane.target = {
     roll: limit(off * 140, -26, 26),
-    pitch: limit(-3.4 - high * 0.025, -9, 4),
+    pitch: limit(-3.4 - high * 0.025, -9, way ? 9 : 4),
     speed: plane.z < 6500 ? 115 : plane.target.speed,
   };
 }
@@ -59,30 +59,46 @@ export const kindness = (game: Game) =>
 
 /** The order an experienced controller would give next, or null for none. */
 function bestOrder(game: Game): string | null {
-  const { plane, panic, hands, hiding, gearDown, repair, situation } = game;
-  const { target, z, roll, heading, altitude } = plane;
+  const { plane, panic, hands, hiding, repair, situation } = game;
   if (hiding > 0) return kindness(game);
   if (hands === "yoke_out") return "Put it back";
   if (hands === "off") return "Hold the wheel";
   if (game.pilot.state === "awake") return null;
+  // First the thing that is about to hit the plane, then the rest.
+  const spot = nextUp(plane, game.hazards);
+  const soon =
+    (spot && eta(plane, spot) < 11 && onCourse(plane, game.wind, spot)) ||
+    (game.chaser && zoneOf(plane));
+  const steering = soon ? steer(game) : null;
+  if (steering) return steering;
   if (repair) return repairOrder(repair);
   if (situation) {
     const { choices } = SITUATIONS[situation.key];
-    return choices[Math.floor(z) % choices.length].say;
+    return choices[Math.floor(plane.z) % choices.length].say;
   }
   if (game.hiccups) return "Boo!";
   if (panic > 68) return kindness(game);
+  return steer(game);
+}
 
-  const high = altitude - idealAltitude(z);
+function steer({ plane, wind, hazards, gearDown }: Game): string | null {
+  const { target, z, roll, heading, altitude } = plane;
+  const goal = course(plane, wind, hazards);
+  const zone = zoneOf(plane);
+  const high = altitude - goal.altitude;
   const landing = altitude < 110 && z < 900;
   if (landing && target.pitch < -5) return "Pull up gently";
   // Past the start of the runway, and the mountain is coming
   if (z < -300 && altitude > 150 && target.pitch > -6) return "Push down";
   if (z < -300 && target.pitch > -2) return "Push down gently";
+  if (zone === "low" && target.pitch < 4) return "Pull up";
+  if (zone === "high" && target.pitch > -6) return "Push down";
+  if (goal.way === "over" && high < -30 && target.pitch < 5) return "Pull up";
+  if (goal.way === "under" && high > 30 && target.pitch > -6)
+    return "Push down";
 
   // Look ahead a little: a spoken order takes a second or two to land.
-  const off =
-    idealHeading(plane, game.wind) - (heading + turnRate(plane) * 2.4);
+  const off = goal.heading - (heading + turnRate(plane) * 2.4);
   const turning = Math.abs(target.roll) > 2;
   if (turning && (roll * off < 0.02 * Math.abs(roll) || landing))
     return "Straighten out";

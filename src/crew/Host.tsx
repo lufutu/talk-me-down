@@ -17,12 +17,12 @@ const NEWS = 1000;
 const round = (value: number, to: number) => Math.round(value / to) * to;
 
 /** The end of the flight, so that the crew sees what the player sees. */
-function showOf(game: Game, { title, note, trust }: Result) {
+function showOf(game: Game, { title, note, trust, ending }: Result) {
   const { x, z, heading, roll } = game.plane;
   const { tally, combo, slaps, fixed, broken } = game.report;
   const { gearDown, cow } = game;
   return {
-    ...{ title, note, trust, x, z, heading, roll, gearDown, cow },
+    ...{ title, note, trust, ending, x, z, heading, roll, gearDown, cow },
     ...{ tally: { ...tally }, combo, slaps, fixed, broken },
   };
 }
@@ -87,6 +87,21 @@ function boardOf(game: Game, flight: number): Board {
         radius: round(radius, 1),
         drift: round(drift, 0.1),
       })),
+    hazards: game.hazards
+      .filter(({ passed }) => !passed)
+      .slice(-10)
+      .map(({ kind, x, z, low, high, drift }) => ({
+        kind,
+        x: round(x, 20),
+        z: round(z, 100),
+        low: round(low, 1),
+        high: round(high, 1),
+        drift: round(drift, 0.1),
+      })),
+    chaser: game.chaser && {
+      key: game.chaser.key,
+      near: round(game.chaser.near, 0.25),
+    },
     ending: result && {
       outcome: result.outcome,
       grade: result.grade,

@@ -265,6 +265,16 @@ const TITLES: Record<Outcome, string> = {
   fuel: "No fuel. Only {it}.",
   missed: "Lost. {It} had the map.",
   mountain: "Parked. Blame {it}.",
+  jet: "Two planes. One was {it}.",
+  flock: "Geese, Gary and {it}.",
+  peak: "Balanced. By {it}.",
+  balloon: "Hot air. And {it}.",
+  blimp: "Sponsored by {it}.",
+  whale: "The whale ate {it}.",
+  shark: "Lunch. With {it}.",
+  kraken: "Hugged. So was {it}.",
+  space: "They took {it} too.",
+  cloud: "Time out for {it}.",
 };
 const HONEST: Record<Outcome, [title: string, note: string]> = {
   runway: ["Landed. Together.", "Nobody touched anything they should not."],
@@ -273,6 +283,16 @@ const HONEST: Record<Outcome, [title: string, note: string]> = {
   fuel: ["Out of fuel. Together.", "Everybody thought it was the other one."],
   missed: ["Lost. Together.", "The crew sang all the way."],
   mountain: ["Parked. Together.", "Great teamwork. Great big mountain."],
+  jet: ["Two planes. Together.", "Both crews are having coffee now."],
+  flock: ["A V of friends.", "The geese say you fly better than Gary."],
+  peak: ["Balanced. Together.", "Everybody leans the same way. Good."],
+  balloon: ["Up there. Together.", "At least the view is good."],
+  blimp: ["Advertised. Together.", "The whole crew is on the poster."],
+  whale: ["Whale riders.", "The whole crew has a season ticket."],
+  shark: ["Lunch. Together.", "It could not finish all of you."],
+  kraken: ["Group hug.", "One arm for everybody."],
+  space: ["Lost in space. Together.", "The crew plans to redecorate."],
+  cloud: ["Time out. For everyone.", "Nobody wants to say sorry first."],
 };
 
 /** The last words on a flight with friends. */
