@@ -18,6 +18,7 @@ import { Emotes, Log, TalkBar } from "../crew/Talk.tsx";
 import { HowTo } from "./HowTo.tsx";
 import type { Sound } from "../sound/sound.ts";
 import { Album } from "./Album.tsx";
+import { Booth } from "./Booth.tsx";
 import { Bubble, SoundButtons } from "./Hud.tsx";
 import { Logo } from "./Logo.tsx";
 import type { Records } from "./records.ts";
@@ -182,8 +183,9 @@ export function Title({
         {party && !calling && (
           <section
             aria-label="Your friends"
-            className="grid w-full max-w-sm grid-cols-1 gap-2 flat:max-w-none flat:grid-cols-2 wide:absolute wide:bottom-5 wide:left-5"
+            className="relative grid w-full max-w-sm grid-cols-1 gap-2 flat:max-w-none flat:grid-cols-2 wide:absolute wide:bottom-5 wide:left-5"
           >
+            <Booth className="bottom-[calc(100%-0.75rem)] left-0 h-28 w-31 big:h-46 big:w-51" />
             <Log
               party={party}
               className="max-h-22 transition-[max-height] hover:max-h-72 focus:max-h-72 hidden wide:block"

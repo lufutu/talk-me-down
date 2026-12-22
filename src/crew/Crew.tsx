@@ -32,6 +32,7 @@ import { report } from "../report.ts";
 import type { Cast } from "../scene/friends.ts";
 import { useArrivals, useTaps } from "../sound/hooks.ts";
 import { Sound } from "../sound/sound.ts";
+import { Booth } from "../ui/Booth.tsx";
 import { Bubble, SoundButtons, Panic, Timer } from "../ui/Hud.tsx";
 import { Radar, type RadarHandle } from "../ui/Radar.tsx";
 import { RepairPanel, type RepairHandle } from "../ui/RepairPanel.tsx";
@@ -593,7 +594,8 @@ function Lobby({
           <SoundButtons sound={sound} />
         </div>
         <div className="mt-auto grid grid-cols-1 items-end gap-2 flat:grid-cols-2 big:grid-cols-[minmax(0,24rem)_minmax(0,24rem)] big:justify-between">
-          <div className="grid min-w-0 grid-cols-1 gap-2">
+          <div className="relative grid min-w-0 grid-cols-1 gap-2">
+            <Booth className="bottom-[calc(100%-0.75rem)] left-0 h-28 w-31 big:h-46 big:w-51" />
             <Log
               party={party}
               className="max-h-19 transition-[max-height] big:max-h-26 big:hover:max-h-80 big:focus:max-h-80"

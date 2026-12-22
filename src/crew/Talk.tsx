@@ -256,21 +256,19 @@ export function Names({
             ))}
         </p>
       ))}
-      {[...bubbles]
-        .filter(([from]) => from !== TOWER)
-        .map(([from, { id, text }]) => (
-          <div
-            key={id}
-            data-name={from}
-            data-part="bubble"
-            aria-hidden
-            className="invisible absolute top-0 left-0 z-10 w-max max-w-[min(15rem,60vw)]"
-          >
-            <p className="pop-in relative rounded-2xl bg-paper px-3 py-1.5 text-center leading-tight font-semibold break-words text-ink after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-8 after:border-b-0 after:border-transparent after:border-t-paper">
-              {text}
-            </p>
-          </div>
-        ))}
+      {[...bubbles].map(([from, { id, text }]) => (
+        <div
+          key={id}
+          data-name={from}
+          data-part="bubble"
+          aria-hidden
+          className="invisible absolute top-0 left-0 z-10 w-max max-w-[min(15rem,60vw)]"
+        >
+          <p className="pop-in relative rounded-2xl bg-paper px-3 py-1.5 text-center leading-tight font-semibold break-words text-ink after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-8 after:border-b-0 after:border-transparent after:border-t-paper">
+            {text}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

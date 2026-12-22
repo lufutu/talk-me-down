@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T02:22:39Z
-- **Last updated:** 2026-12-22T13:26:31Z
+- **Last updated:** 2026-12-22T16:11:26Z
 
 ## Partner evidence
 
@@ -367,3 +367,16 @@ realtime query (`src/game/hazards.ts`, `src/game/endings.ts`,
 `src/scene/wild.ts`, `src/scene/encounters.ts`, `src/scene/finale.ts`,
 `src/ui/NoseCam.tsx`, `src/ui/Album.tsx`, `convex/schema.ts`, `convex/rooms.ts`,
 `convex/landings.ts`).
+
+### 2026-12-22 - a face for the player
+Gary, the pilot and the friends had faces, but the player had none, not even in
+the waiting room. Now the player is an old control tower with a moustache. He
+comes up from behind the radio when you talk, his mouth moves with the
+microphone, and he gets a shock when Gary pulls the yoke out. In the waiting
+room all friends see him too, with your chat line over his head. He is drawn in
+the same picture as the plane, so there is no second 3D canvas.
+
+I opened a real room with two browsers and the friend saw the tower talk. The
+microphone part I only tried with a pretend signal, not with a real voice yet. No
+Convex feature changed in this step (`src/scene/tower.ts`, `src/ui/Booth.tsx`,
+`src/scene/Stage.tsx`, `src/crew/Talk.tsx`, `src/crew/Crew.tsx`).

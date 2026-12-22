@@ -22,9 +22,10 @@ import { CLIPS } from "./game/lines";
 import { MODES } from "./game/modes";
 import type { Plane } from "./game/plane";
 import type { Cast } from "./scene/friends";
-import { SLIDE_SECONDS, Stage } from "./scene/Stage";
+import { SLIDE_SECONDS, Stage, type Shout } from "./scene/Stage";
 import { useArrivals, useTaps } from "./sound/hooks";
 import { Sound } from "./sound/sound";
+import { Booth } from "./ui/Booth";
 import { Pops, type PopsHandle } from "./ui/Effects";
 import { Forecast } from "./ui/Forecast";
 import {
@@ -190,6 +191,8 @@ export default function App() {
   const radar = useRef<RadarHandle>(null);
   const nose = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLDivElement>(null);
+  /** What the tower shouts at Gary. */
+  const shout = useRef<Shout>({ words: 0, level: null });
   const input = useRef<HTMLInputElement>(null);
   const slow = useRef(0);
   const ended = useRef(0);
@@ -419,11 +422,11 @@ export default function App() {
         onStep: setStep,
         onReady: () => takeOff(true),
         isEcho: (words) => echo.find(words),
-        onLevel: (peak) =>
-          wave.current?.style.setProperty(
-            "--level",
-            String(Math.min(0.88, peak * 1.7)),
-          ),
+        onLevel: (peak) => {
+          const level = Math.min(0.88, peak * 1.7);
+          wave.current?.style.setProperty("--level", String(level));
+          shout.current.level = level;
+        },
         onOrder: (order) => {
           const ago = (performance.now() - order.spokenAt) / 1000;
           const used = game.current.order(
@@ -437,8 +440,13 @@ export default function App() {
           turnHadOrder.current = true;
           waiting.current.push(order);
         },
-        onVoice: () => game.current.voice(),
+        onVoice: () => {
+          game.current.voice();
+          // It may be Gary in the loudspeaker. Then wait for the words.
+          if (!sound.mouth()) shout.current.words = 0.8;
+        },
         onTranscript: (text, final) => {
+          if (!final) shout.current.words = 0.8;
           setHeard({ text, final });
           if (!final) return;
           if (!turnHadOrder.current) game.current.mumble(text);
@@ -447,6 +455,7 @@ export default function App() {
         onEnd: (message) => {
           if (message && message !== BLOCKED) report("voice", message);
           hangUp.current = null;
+          shout.current.level = null;
           if (phaseNow.current === "connecting") {
             setPhase("title");
             setProblem(message);
@@ -478,6 +487,7 @@ export default function App() {
       game.current.order(action, amount, false, 0, said),
     );
     if (!used.length) game.current.mumble(text);
+    shout.current.words = Math.min(2.6, 0.7 + text.length * 0.045);
     setHeard({ text, final: true });
     setTyped("");
   };
@@ -518,6 +528,7 @@ export default function App() {
         onFrame={onFrame}
         mouth={mouth}
         peek={peek}
+        shout={shout}
         people={crew}
         onCast={onCast}
         level={party.level}
@@ -525,6 +536,9 @@ export default function App() {
 
       {(phase === "title" || phase === "connecting") && crew.length > 0 && (
         <Names cast={cast} party={party} people={names} />
+      )}
+      {(phase === "title" || phase === "connecting") && !crew.length && (
+        <Booth className="bottom-0 left-0 hidden h-72 w-80 roomy:block" />
       )}
       {(phase === "title" || phase === "connecting") && (
         <Title
@@ -655,7 +669,11 @@ export default function App() {
                 onSay={send}
               />
             )}
-            <div className="pointer-events-auto flex min-h-16 w-full items-center gap-4 rounded-3xl bg-ink px-5 py-3 text-paper big:min-h-20 big:px-8">
+            <div className="pointer-events-auto relative flex min-h-16 w-full items-center gap-4 rounded-3xl bg-ink px-5 py-3 text-paper big:min-h-20 big:px-8">
+              {/* He stands behind the buttons, if there are any. */}
+              <Booth
+                className={`bottom-full -left-4 w-36 flat:h-28 flat:w-31 big:w-56 roomy:fixed roomy:bottom-0 roomy:left-0 roomy:h-72 roomy:w-80 ${voice ? "h-32 big:h-50" : "h-62 big:h-70"}`}
+              />
               {voice ? (
                 <>
                   <Wave ref={wave} />

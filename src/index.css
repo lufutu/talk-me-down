@@ -9,6 +9,9 @@
 /* Room for the logo with something on both sides of it */
 @custom-variant wide (@media (width >= 58rem) and (height >= 32rem));
 
+/* And for the tower, who stands beside the buttons */
+@custom-variant roomy (@media (width >= 78rem) and (height >= 32rem));
+
 @theme {
   --breakpoint-sm: initial;
   --color-paper: #ffffff;

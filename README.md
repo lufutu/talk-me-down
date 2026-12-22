@@ -9,6 +9,9 @@ The tourist is called Gary. He sells carpets, he is scared, and he does exactly
 what you say, word for word. You have 3 minutes of fuel to get him down on the
 runway.
 
+You are the old control tower with the moustache in the corner. He comes up when
+you talk, his mouth moves with your microphone, and he is as scared as Gary is.
+
 Play it at https://talkmedown.lufutu.com
 
 ## Run it
@@ -156,7 +159,8 @@ up so that you can see all of them, and everybody sees the others come in.
 
 While you wait you can write to each other, talk by voice, and make your
 character wave, dance, jump, spin, laugh or faint. When you press one of these as
-the player, everybody does it. You still fly with your voice, and each friend
+the player, everybody does it. Your friends see you as the tower, with what you
+write over his head. You still fly with your voice, and each friend
 gets a job:
 
 - **Engineer** lets the steam out of the engine. When something breaks, the
@@ -235,7 +239,8 @@ and in `index.html` if you use your own domain.
   `src/game/repairs.ts`, the trouble and the luck in `src/game/situations.ts`,
   the points in `src/game/points.ts`. `src/scene/` is the 3D, made in code with
   Three.js, with no model files. `src/scene/clay.ts` is the small sculpting tool
-  that the characters, animals and props are made with.
+  that the characters, animals and props are made with. The tower is in
+  `src/scene/tower.ts`, and he stands wherever the page has a `Booth`.
 - `src/report.ts` and `src/sentry.ts` tell me with Sentry when the game breaks for
   somebody. Only the error, the place in the code, the browser and the version go
   out. `src/clean.ts` takes out links, emails and typed text first, and voices,

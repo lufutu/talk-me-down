@@ -4,6 +4,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { Game, Moment } from "../game/game.ts";
 import { drawn } from "../loading.ts";
 import { extrasOf } from "../game/endings.ts";
+import { TOWER } from "../crew/party.ts";
+import { BOOTH } from "../ui/Booth.tsx";
 import type { Outcome } from "../game/landing.ts";
 import type { Emote, Look } from "../game/looks.ts";
 import { buildCockpit } from "./cockpit.ts";
@@ -11,6 +13,7 @@ import { buildCrew, type Cast, type Passenger } from "./friends.ts";
 import { damp, dispose } from "./kit.ts";
 import type { Mood, PilotMood } from "./people.ts";
 import { SETTINGS } from "./finale.ts";
+import { buildTower } from "./tower.ts";
 import { buildSky } from "./skies.ts";
 import { buildWorld } from "./world.ts";
 
@@ -45,6 +48,14 @@ const KICKS: Partial<Record<Moment, number>> = {
   bite: 0.9,
   escape: 0.2,
 };
+/** What the tower cannot believe, and for how many seconds. */
+const SHOCKS: Partial<Record<Moment, number>> = {
+  break: 1.2,
+  eject: 2,
+  not_fixed: 1.4,
+  bump: 1.4,
+  bite: 1.6,
+};
 /** Seconds that time almost stands still when the hand lands. */
 const HOLD = 0.13;
 
@@ -75,6 +86,14 @@ const AFTERWARDS: Record<Outcome, typeof WET> = {
 const NOBODY: Passenger[] = [];
 const silence = () => 0;
 
+/** The voice of the player, who is the tower. */
+export type Shout = {
+  /** Seconds of talking that have not been shown yet. */
+  words: number;
+  /** How loud it is, 0 to 1, or null when it was typed. */
+  level: number | null;
+};
+
 /** Draws the outside world first, and the cockpit on top of it. */
 export function Stage({
   game,
@@ -86,6 +105,7 @@ export function Stage({
   onCast,
   level,
   peek,
+  shout,
 }: {
   game: RefObject<Game>;
   /** False on the title screen, where the plane flies on by itself. */
@@ -104,12 +124,32 @@ export function Stage({
   level?: (name: string) => number;
   /** Where the page shows the camera in the nose of the plane. */
   peek?: () => DOMRect | null;
+  /** What the player says to Gary. */
+  shout?: RefObject<Shout>;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ running, onFrame, mouth, people, draft, level, peek });
+  const live = useRef({
+    running,
+    onFrame,
+    mouth,
+    people,
+    draft,
+    level,
+    peek,
+    shout,
+  });
   useEffect(() => {
-    live.current = { running, onFrame, mouth, people, draft, level, peek };
-  }, [running, onFrame, mouth, people, draft, level, peek]);
+    live.current = {
+      running,
+      onFrame,
+      mouth,
+      people,
+      draft,
+      level,
+      peek,
+      shout,
+    };
+  }, [running, onFrame, mouth, people, draft, level, peek, shout]);
 
   useEffect(() => {
     const element = host.current!;
@@ -140,23 +180,47 @@ export function Stage({
     cockpit.scene.environmentIntensity = 0.42;
     world.scene.environment = light;
     world.scene.environmentIntensity = 0.3;
+    const tower = buildTower();
+    tower.scene.environment = light;
     dispose(room);
 
+    /** At most one, and it changes with the page. */
+    const booths = document.getElementsByClassName(BOOTH);
     const inside = new THREE.PerspectiveCamera(40, 1, 0.1, 40);
     const outside = new THREE.PerspectiveCamera(40, 1, 0.5, 26000);
     const ahead = new THREE.PerspectiveCamera(42, 1, 2, 26000);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     onCast?.({
       act: (emote, name) => {
+        // Without a name it is the tower who does it, and everybody joins in.
+        if (!name && emote === "faint") tower.gasp(1.6);
+        else if (!name) tower.cheer(1.8);
         crew.act(emote, name);
         landed.act(emote, name);
       },
       talk: (name, seconds) => {
+        if (name === TOWER) return tower.talk(seconds);
         crew.talk(name, seconds);
         landed.talk(name, seconds);
       },
-      spots: () =>
-        game.current.result ? landed.spots(outside) : crew.spots(inside),
+      spots: () => {
+        if (game.current.result) return landed.spots(outside);
+        const spots = crew.spots(inside);
+        const stand = tower.here && booths[0]?.getBoundingClientRect();
+        if (stand) {
+          const all = element.getBoundingClientRect();
+          const { x, top, chin } = tower.spot;
+          const down = (part: number) =>
+            (stand.top - all.top + part * stand.height) / all.height;
+          spots.push({
+            name: TOWER,
+            x: (stand.left - all.left + x * stand.width) / all.width,
+            top: down(top),
+            chin: down(chin),
+          });
+        }
+        return spots;
+      },
     });
     let wide = true;
     const resize = () => {
@@ -170,6 +234,19 @@ export function Stage({
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+
+    /** Draws in one part of the picture, where the page has a hole for it. */
+    const within = (frame: DOMRect, draw: () => void) => {
+      const all = element.getBoundingClientRect();
+      const x = frame.left - all.left;
+      const y = all.bottom - frame.bottom;
+      renderer.setViewport(x, y, frame.width, frame.height);
+      renderer.setScissor(x, y, frame.width, frame.height);
+      renderer.setScissorTest(true);
+      draw();
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, all.width, all.height);
+    };
 
     let clock = 0;
     let since = 0;
@@ -191,6 +268,7 @@ export function Stage({
     /** 1 when friends came along: the camera goes up to see the back seats. */
     let high = 0;
     let hits = 0;
+    let hands: Game["hands"] = "on";
     let flown: Game | null = null;
     const air = new THREE.Vector3();
     let previous = performance.now();
@@ -225,6 +303,8 @@ export function Stage({
         flown = current;
         hits = 0;
         lineId = -1;
+        hands = "on";
+        tower.leave();
       }
       hold -= dt;
       const pace = hold > 0 ? 0.12 : 1;
@@ -234,6 +314,7 @@ export function Stage({
       const moments = current.moments.splice(0);
       for (const moment of moments) {
         kick = Math.max(kick, KICKS[moment] ?? 0);
+        if (SHOCKS[moment]) tower.gasp(SHOCKS[moment]);
         if (moment === "slap" || moment === "bonk") {
           hits++;
           if (!still.matches) hold = HOLD;
@@ -241,6 +322,10 @@ export function Stage({
         else if (moment === "lightning") world.strike(outside);
         else if (moment === "zap" || moment === "break") cockpit.spray(16);
         else if (moment === "hit" || moment === "not_fixed") cockpit.spray(9);
+      }
+      if (current.hands !== hands) {
+        hands = current.hands;
+        if (hands === "yoke_out") tower.gasp(1.6);
       }
       kick = damp(kick, 0, 5.5, dt);
       jump = damp(jump, 0, 7, dt);
@@ -444,22 +529,34 @@ export function Stage({
         renderer.render(world.scene, outside);
         renderer.clearDepth();
         renderer.render(cockpit.scene, inside);
+        const said = now.shout?.current;
+        if (said) {
+          tower.talk(said.words);
+          said.words = 0;
+        }
+        const call = now.level?.(TOWER) ?? 0;
+        if (call > 0.08) tower.talk(0.4);
+        const stand = booths[0]?.getBoundingClientRect();
+        if (stand?.width) {
+          if (!now.running) tower.wait();
+          tower.frame(stand.width, stand.height);
+          tower.update(dt, said?.level ?? (call || null), still.matches);
+          if (tower.here)
+            within(stand, () => {
+              renderer.clearDepth();
+              renderer.render(tower.scene, tower.camera);
+            });
+        } else tower.leave();
         // The camera in the nose, in its frame on the page
         const { threat } = current;
         const frame = threat && live.current.peek?.();
-        if (frame) {
-          const all = element.getBoundingClientRect();
-          const [x, y] = [frame.left - all.left, all.bottom - frame.bottom];
-          ahead.aspect = frame.width / Math.max(1, frame.height);
-          world.lookAhead(ahead, plane, threat.spot);
-          renderer.setViewport(x, y, frame.width, frame.height);
-          renderer.setScissor(x, y, frame.width, frame.height);
-          renderer.setScissorTest(true);
-          renderer.clear();
-          renderer.render(world.scene, ahead);
-          renderer.setScissorTest(false);
-          renderer.setViewport(0, 0, all.width, all.height);
-        }
+        if (frame)
+          within(frame, () => {
+            ahead.aspect = frame.width / Math.max(1, frame.height);
+            world.lookAhead(ahead, plane, threat.spot);
+            renderer.clear();
+            renderer.render(world.scene, ahead);
+          });
       }
       drawn();
       live.current.onFrame(dt, moments);
@@ -471,6 +568,7 @@ export function Stage({
       renderer.setAnimationLoop(null);
       dispose(cockpit.scene);
       dispose(world.scene);
+      dispose(tower.scene);
       light.dispose();
       generator.dispose();
       renderer.dispose();
