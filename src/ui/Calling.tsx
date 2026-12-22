@@ -68,11 +68,7 @@ export function Calling({
           <PhoneCallIcon weight="fill" className="size-9 big:size-11" />
         </Stop>
         <Wire live={!asking} />
-        <img
-          src="/icon.svg"
-          alt=""
-          className="size-16 shrink-0 rounded-full big:size-20"
-        />
+        <img src="/icon.png" alt="" className="size-16 shrink-0 big:size-20" />
       </div>
       <p
         role="status"

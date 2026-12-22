@@ -1,11 +1,12 @@
-"""Cuts the letters and the plane out of the two sheets into public/title.
+"""Cuts the letters and the plane out of the two sheets into public/title, and
+makes the icons from the O.
 
 Run it with a Python that has Pillow and NumPy: python art/title/cut.py
 """
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "public" / "title"
@@ -50,3 +51,32 @@ for name, piece in zip([*"talkmedown", "plane"], [*letters, plane], strict=True)
     piece.thumbnail((420, 420), Image.LANCZOS)
     piece.save(OUT / f"{name}.webp", quality=88, method=6)
     print(name, piece.size)
+
+
+INK = (22, 24, 122, 255)
+
+
+def icon(letter, size, room=0, back=(0, 0, 0, 0)):
+    """The O with a clean round edge, because the sheet has a rough one."""
+    big = 4 * size
+    edge = round(big * room)
+    w = big - 2 * edge
+    r, g, b, a = (np.asarray(letter).astype(int)[..., i] for i in range(4))
+    # The ends of the moustache go over the outline, so they stay.
+    hair = (r - b > 90) & (r - g > 50) & (a > 200)
+    hair[: len(hair) // 8] = hair[len(hair) // 2 :] = False
+    keep = Image.fromarray((hair * 255).astype("uint8")).resize((w, w), Image.BICUBIC)
+    ImageDraw.Draw(keep).ellipse((w * 0.03, w * 0.03, w * 0.97, w * 0.97), 255)
+    sheet = Image.new("RGBA", (big, big), back)
+    ImageDraw.Draw(sheet).ellipse((edge, edge, big - edge - 1, big - edge - 1), INK)
+    face = Image.new("RGBA", (big, big))
+    face.paste(letter.resize((w, w), Image.LANCZOS), (edge, edge), keep)
+    sheet.alpha_composite(face)
+    return sheet.resize((size, size), Image.LANCZOS)
+
+
+o = letters[7]
+icon(o, 32).save(OUT.parent / "icon-32.png", optimize=True)
+icon(o, 192).save(OUT.parent / "icon.png", optimize=True)
+# An iPhone cuts the corners itself and shows holes in black.
+icon(o, 180, 0.03, INK).save(OUT.parent / "apple-touch-icon.png", optimize=True)
