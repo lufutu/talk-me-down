@@ -67,6 +67,7 @@ import type { Outcome } from "../game/landing.ts";
 import type { Mode, Weather } from "../game/modes.ts";
 import type { Reason } from "../game/points.ts";
 import type { Twist } from "../game/situations.ts";
+import type { StickerKey } from "../game/stickers.ts";
 
 /** A picture that stands for a word. The colors are for a dark blue background. */
 export type Sign = { icon: Icon; color: string };
@@ -157,3 +158,5 @@ export const PLACE_SIGNS: Record<Place, Icon> = {
   toilet: ToiletIcon,
   tires: TireIcon,
 };
+
+export const pictureOf = (key: StickerKey) => `/stickers/${key}.webp`;

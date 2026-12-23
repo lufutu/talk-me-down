@@ -146,8 +146,21 @@ You get points for staying on the line, for good decisions, repairs, things you
 catch, flying close to a storm, and for the landing. Every 2 good things in a row
 make the combo go up, to 5 times the points at most, and one bad ending puts it
 back to 1. The same kind sentence only works well once, then Gary has heard it
-before. There are 23 stickers to collect, and they are saved in your browser
-together with your best flight.
+before.
+
+## Passport
+
+Every flight puts a stamp in your passport, with the ending, the grade, the
+points and the date. It keeps the last 60 stamps, and you can tap one to see how
+that flight went. The passport also
+has your records, the 56 endings with hints for the ones you have not seen, and
+the 23 stickers you can collect. You can drag the stickers onto any page, turn
+them, make them bigger or peel them off again, and there are 2 empty pages just
+for that. When you fly with friends, everybody on board gets the stamp and the
+stickers.
+
+The passport is saved in your browser, there is no account, so another phone has
+its own passport.
 
 ## Bring friends
 

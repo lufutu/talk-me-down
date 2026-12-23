@@ -86,6 +86,8 @@ export const sync = mutation({
       now.cells.length <= 30 &&
       (now.hazards?.length ?? 0) <= 10 &&
       (now.ending?.show?.ending?.length ?? 0) < 20 &&
+      (now.ending?.show?.stickers?.length ?? 0) <= 40 &&
+      (now.ending?.show?.stickers ?? []).every((key) => key.length < 20) &&
       now.care.length <= 4 &&
       (now.situation?.round.length ?? 0) < 20 &&
       (now.ending?.grade.length ?? 0) < 4 &&

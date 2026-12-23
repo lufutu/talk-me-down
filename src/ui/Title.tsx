@@ -2,14 +2,10 @@ import {
   KeyboardIcon,
   MicrophoneIcon,
   QuestionIcon,
-  StickerIcon,
-  TrophyIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { useRef } from "react";
 import { MODES, type Mode } from "../game/modes.ts";
-import { number } from "../game/points.ts";
-import { STICKERS } from "../game/stickers.ts";
 import type { CallStep } from "../voice/listen.ts";
 import { Calling } from "./Calling.tsx";
 import { InviteButton } from "../crew/Hud.tsx";
@@ -17,10 +13,10 @@ import type { Party } from "../crew/party.ts";
 import { Emotes, Log, TalkBar } from "../crew/Talk.tsx";
 import { HowTo } from "./HowTo.tsx";
 import type { Sound } from "../sound/sound.ts";
-import { Album } from "./Album.tsx";
 import { Booth } from "./Booth.tsx";
 import { Bubble, SoundButtons } from "./Hud.tsx";
 import { Logo } from "./Logo.tsx";
+import { PassportButton } from "./Passport.tsx";
 import type { Records } from "./records.ts";
 import { MODE_SIGNS } from "./signs.ts";
 
@@ -86,6 +82,7 @@ export function Title({
   friends,
   party,
   sound,
+  onPassport,
   onInvite,
   onChoose,
   onTalk,
@@ -104,6 +101,7 @@ export function Title({
   /** What friends say to each other, once there are any. */
   party: Party | null;
   sound: Sound;
+  onPassport: () => void;
   onInvite: () => void;
   onChoose: (choice: Choice) => void;
   onTalk: () => void;
@@ -114,34 +112,8 @@ export function Title({
   return (
     <div className="absolute inset-0 flex flex-col items-center p-3 big:p-5">
       <div className="title-top">
-        {records.flights > 0 ? (
-          <div className="flex w-max gap-2">
-            <p className="flex h-11 w-max items-center gap-3 rounded-2xl bg-ink px-3 font-bold text-paper tabular-nums big:text-xl">
-              <span
-                className="hidden items-center gap-1.5 flat:flex big:flex"
-                aria-label={`Best flight ${number(records.best)}`}
-              >
-                <TrophyIcon
-                  weight="fill"
-                  color="#ffd23f"
-                  className="size-5 big:size-6"
-                />
-                {number(records.best)}
-              </span>
-              <span
-                className={`items-center gap-1.5 ${party ? "hidden flat:flex big:flex" : "flex"}`}
-                aria-label={`${records.stickers.length} of ${Object.keys(STICKERS).length} stickers`}
-              >
-                <StickerIcon
-                  weight="fill"
-                  color="#ff8fbd"
-                  className="size-5 big:size-6"
-                />
-                {records.stickers.length}/{Object.keys(STICKERS).length}
-              </span>
-            </p>
-            <Album seen={records.endings} />
-          </div>
+        {records.stamps + records.flights > 0 ? (
+          <PassportButton records={records} onOpen={onPassport} />
         ) : (
           <span />
         )}

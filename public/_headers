@@ -11,3 +11,5 @@
   Cache-Control: public, max-age=3600
 /music/*
   Cache-Control: public, max-age=3600
+/stickers/*
+  Cache-Control: public, max-age=3600

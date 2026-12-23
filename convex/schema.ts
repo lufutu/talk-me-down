@@ -329,6 +329,8 @@ export const boardValidator = v.object({
           note: v.string(),
           /** Which of the endings it is, for what stands around the plane. */
           ending: v.optional(v.string()),
+          /** The stickers of this flight. Everybody on board gets them. */
+          stickers: v.optional(v.array(v.string())),
           trust: v.number(),
           x: v.number(),
           z: v.number(),

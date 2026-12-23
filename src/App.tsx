@@ -40,11 +40,13 @@ import {
 import { NoseCam } from "./ui/NoseCam";
 import { Quick, type Controls } from "./ui/Quick";
 import { Radar, type RadarHandle } from "./ui/Radar";
+import { Passport } from "./ui/Passport";
 import { addFlight, readRecords } from "./ui/records";
 import { Reels } from "./ui/Reels";
 import { RepairPanel, type RepairHandle } from "./ui/RepairPanel";
 import { ResultCard, type Flight, type Mine } from "./ui/ResultCard";
 import { Gains, Score, type GainsHandle } from "./ui/Score";
+import type { StickerKey } from "./game/stickers";
 import { SituationCard } from "./ui/SituationCard";
 import { Timing, type Reaction } from "./ui/Timing";
 import { Title, type Choice } from "./ui/Title";
@@ -206,7 +208,11 @@ export default function App() {
   const [touchdown, setTouchdown] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [reactions, setReactions] = useState<Reaction[]>([]);
-  const [flown, setFlown] = useState<(Flight & Mine) | null>(null);
+  const [flown, setFlown] = useState<
+    (Flight & Mine & { fresh: StickerKey[]; stickers: StickerKey[] }) | null
+  >(null);
+  /** The passport is open. `stamped` right after a flight. */
+  const [passport, setPassport] = useState<null | "look" | "stamped">(null);
   const [shown, setShown] = useState(() => look(firstGame));
 
   const takeOff = useCallback(
@@ -326,14 +332,19 @@ export default function App() {
           const { outcome, score, trust } = flight.result;
           const { report } = flight;
           const { mode, twist, slaps, fixed, points } = report;
-          const added = addFlight(flight);
+          const added = addFlight(
+            flight,
+            flightId,
+            crew.map(({ name }) => name),
+          );
           setRecords(added.records);
           setFlown({
             ...report,
             tally: { ...report.tally },
-            fresh: added.fresh,
+            fresh: added.entry.fresh,
+            stickers: added.entry.stickers,
             best: added.records.best,
-            isBest: added.isBest,
+            isBest: added.entry.isBest,
             endings: added.records.endings.length,
             isNew: added.isNew,
           });
@@ -364,7 +375,7 @@ export default function App() {
       slow.current = 0;
       setShown(look(flight));
     },
-    [friends, recordLanding, recordReaction, sound, voice],
+    [crew, flightId, friends, recordLanding, recordReaction, sound, voice],
   );
 
   useEffect(() => {
@@ -550,6 +561,10 @@ export default function App() {
           friends={crew.length}
           party={crew.length ? party : null}
           sound={sound}
+          onPassport={() => {
+            sound.start();
+            setPassport("look");
+          }}
           onInvite={() => void invite()}
           onChoose={choose}
           onTalk={talk}
@@ -739,12 +754,25 @@ export default function App() {
               : undefined
           }
           sound={sound}
+          fresh={flown.fresh}
+          stickers={flown.stickers}
+          onPassport={() => setPassport("stamped")}
           onAgain={() => (voice ? again() : takeOff(false))}
           onHome={() => {
             sound.hush();
             game.current = newGame(choice);
             setFlightId(0);
             setPhase("title");
+          }}
+        />
+      )}
+      {passport && (
+        <Passport
+          sound={sound}
+          stamped={passport === "stamped"}
+          onClose={() => {
+            setPassport(null);
+            setRecords(readRecords());
           }}
         />
       )}

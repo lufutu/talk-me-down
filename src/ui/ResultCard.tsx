@@ -31,7 +31,8 @@ import type { Member } from "../crew/room.ts";
 import { Emotes, Log, TalkBar, VoiceButton } from "../crew/Talk.tsx";
 import type { Sound } from "../sound/sound.ts";
 import { SoundButtons } from "./Hud.tsx";
-import { REASON_SIGNS } from "./signs.ts";
+import { PassportIcon } from "./icons.tsx";
+import { pictureOf, REASON_SIGNS } from "./signs.ts";
 
 export type Flight = {
   mode: Mode;
@@ -45,8 +46,6 @@ export type Flight = {
 };
 /** What only the player has: records of this browser. */
 export type Mine = {
-  /** Stickers that are new. */
-  fresh: StickerKey[];
   best: number;
   isBest: boolean;
   /** How many endings this player has seen, and whether this one is new. */
@@ -76,6 +75,9 @@ export function ResultCard({
   crew,
   sound,
   waiting = "",
+  fresh = [],
+  stickers = [],
+  onPassport,
   onAgain,
   onHome,
 }: {
@@ -90,6 +92,10 @@ export function ResultCard({
   sound: Sound;
   /** What a friend reads in the place of the button for the next flight. */
   waiting?: string;
+  /** Stickers of this flight, and those that are new for whoever looks. */
+  stickers?: StickerKey[];
+  fresh?: StickerKey[];
+  onPassport: () => void;
   onAgain?: () => void;
   onHome: () => void;
 }) {
@@ -221,37 +227,39 @@ export function ResultCard({
               <Blame {...crew} />
             </div>
           )}
-          {mine && mine.fresh.length > 0 && !crew && (
-            <ul
-              aria-label="New stickers"
-              className="mt-2 flex flex-wrap gap-1.5 big:mt-3"
-            >
-              {mine.fresh.slice(0, 4).map((key, i) => (
-                <li
-                  key={key}
-                  title={STICKERS[key].about}
-                  className="stamp rounded-xl bg-[#ffd23f] px-2.5 py-1 text-sm leading-tight font-bold"
-                  style={{
-                    animationDelay: `${0.9 + i * 0.25}s`,
-                    rotate: `${i % 2 ? 2 : -2}deg`,
-                  }}
-                >
-                  {STICKERS[key].name}
-                </li>
-              ))}
-              {mine.fresh.length > 4 && (
-                <li className="self-center text-sm font-bold">
-                  +{mine.fresh.length - 4} more
-                </li>
-              )}
-            </ul>
-          )}
         </section>
         {crew && (
           <div className="flat:hidden">
             <Emotes party={crew.party} />
           </div>
         )}
+        <button
+          type="button"
+          onClick={onPassport}
+          className="press relative flex min-h-15 items-center gap-1 rounded-[1.1rem] bg-[#7a4bf0] py-1 pr-3 pl-17 text-left text-lg leading-tight font-bold text-paper big:text-xl"
+        >
+          <PassportIcon className="absolute -top-2 left-1.5 h-17 -rotate-8" />
+          <span className="mr-auto">
+            {fresh.length > 1
+              ? `${fresh.length} new stickers!`
+              : fresh.length
+                ? "New sticker!"
+                : "Passport"}
+          </span>
+          {(fresh.length ? fresh : stickers).slice(0, 3).map((key, i) => (
+            <img
+              key={key}
+              src={pictureOf(key)}
+              alt={STICKERS[key].name}
+              title={STICKERS[key].about}
+              className="sticker stamp -my-2 -ml-3 size-16 big:size-18"
+              style={{
+                animationDelay: `${0.9 + i * 0.25}s`,
+                rotate: `${i % 2 ? 7 : -7}deg`,
+              }}
+            />
+          ))}
+        </button>
         <div className="grid grid-cols-[1fr_auto_auto] gap-2.5">
           {onAgain ? (
             <button

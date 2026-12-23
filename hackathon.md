@@ -380,3 +380,18 @@ I opened a real room with two browsers and the friend saw the tower talk. The
 microphone part I only tried with a pretend signal, not with a real voice yet. No
 Convex feature changed in this step (`src/scene/tower.ts`, `src/ui/Booth.tsx`,
 `src/scene/Stage.tsx`, `src/crew/Talk.tsx`, `src/crew/Crew.tsx`).
+
+### 2026-12-23 - a passport
+The points and stickers of a flight were gone from the screen when the next one
+started, so there was no way to look back. Now every flight puts a stamp in a
+passport, and a tap on it shows the points, the weather, the friends and the
+stickers of that flight. It has a page for records and one for the 56 endings.
+The 23 stickers are pictures of the models in the game now, and you can drag them
+onto the pages, turn them, resize them and peel them off.
+
+The passport is saved in the browser and not on the server, so there is no login.
+The stickers of a flight go to the friends through the room, so they get the
+stamp in their own passport too. Convex features: schema, mutation, realtime
+query (`src/ui/Passport.tsx`, `src/ui/PassportPages.tsx`, `src/ui/Stickers.tsx`,
+`src/ui/records.ts`, `src/scene/stickers.ts`, `src/crew/Host.tsx`,
+`src/crew/Crew.tsx`, `convex/schema.ts`, `convex/rooms.ts`).

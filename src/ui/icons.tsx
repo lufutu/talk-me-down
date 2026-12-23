@@ -124,3 +124,44 @@ export function FindIcon({
     </svg>
   );
 }
+
+/** A small passport, a bit too full. */
+export function PassportIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 40 50" className={className} aria-hidden>
+      <path
+        d="M9 6 36 3a3 3 0 0 1 3 3v37l-30 4Z"
+        fill="#ffffff"
+        stroke={INK}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="2"
+        y="5"
+        width="31"
+        height="42"
+        rx="5"
+        fill="#8a5cf0"
+        stroke={INK}
+        strokeWidth="2.5"
+      />
+      <circle
+        cx="17.5"
+        cy="22"
+        r="8.500"
+        fill="none"
+        stroke="#ffd23f"
+        strokeWidth="2.600"
+      />
+      <path
+        d="M17.500 25c-1.500-2.200-4.500-2-6.500.5 2 2.500 5 2.200 6.500 0 1.500 2.200 4.500 2.500 6.500 0-2-2.500-5-2.700-6.500-.5ZM13 36h9"
+        fill="#ffd23f"
+        stroke="#ffd23f"
+        strokeWidth="2.400"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

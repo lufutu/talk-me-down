@@ -355,6 +355,113 @@ input {
 [data-loading] h1 * {
   animation-play-state: paused;
 }
+/* The passport: a row of tabs, the book, and the stickers under it. A phone on
+   its side has the stickers on the right. --page is the width of one page. */
+@utility passport {
+  --page: min(100vw - 2.5rem, (100dvh - 14rem) * 0.75);
+  gap: 0.75rem;
+  padding: 0.75rem;
+  grid-template:
+    "tabs close" 2.75rem "book book" minmax(0, 1fr) "tray tray" 5.5rem / minmax(
+      0,
+      1fr
+    )
+    2.75rem;
+  @variant big {
+    --page: min((100vw - 3rem) / 2, (100dvh - 17rem) * 0.75);
+    padding: 1.25rem;
+    grid-template:
+      "tabs close" 2.75rem "book book" minmax(0, 1fr) "tray tray" 7rem / minmax(
+        0,
+        1fr
+      )
+      2.75rem;
+  }
+  @variant flat {
+    --page: min((100vw - 9rem) / 2, (100dvh - 5.75rem) * 0.75);
+    gap: 0.5rem;
+    grid-template:
+      "tabs close" 2.75rem "book tray" minmax(0, 1fr) / minmax(0, 1fr)
+      5.5rem;
+  }
+}
+@utility leaf {
+  position: relative;
+  width: var(--page);
+  aspect-ratio: 3 / 4;
+  container-type: inline-size;
+  flex: none;
+}
+/* The left page goes under the right one, and so do its stickers */
+@utility leaf-right {
+  z-index: 1;
+}
+@utility leaf-on {
+  animation: leaf-on 300ms cubic-bezier(0.2, 0.9, 0.4, 1) both;
+}
+@utility leaf-back {
+  animation: leaf-back 300ms cubic-bezier(0.2, 0.9, 0.4, 1) both;
+}
+@keyframes leaf-on {
+  from {
+    transform: perspective(70rem) rotateY(38deg) translateX(14%);
+    opacity: 0;
+  }
+}
+@keyframes leaf-back {
+  from {
+    transform: perspective(70rem) rotateY(-38deg) translateX(-14%);
+    opacity: 0;
+  }
+}
+@utility paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  .leaf-left > & {
+    border-radius: 1rem 0 0 1rem;
+    box-shadow: inset -1.4rem 0 1.2rem -1.2rem --alpha(var(--color-ink) / 45%);
+  }
+  .leaf-right > & {
+    border-radius: 0 1rem 1rem 0;
+    box-shadow: inset 1.4rem 0 1.2rem -1.2rem --alpha(var(--color-ink) / 45%);
+  }
+}
+/* Fine waves, so that nobody prints their own passport */
+@utility guilloche {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='24' fill='none' stroke='%2323298c' stroke-opacity='.09'%3E%3Cpath d='M0 6q20-12 40 0t40 0M0 12q20-12 40 0t40 0M0 18q20-12 40 0t40 0M0 18q20 12 40 0t40 0M0 6q20 12 40 0t40 0'/%3E%3C/svg%3E");
+}
+@utility sticker {
+  filter: drop-shadow(0 0.12rem 0.1rem --alpha(var(--color-ink) / 45%));
+}
+@utility slapped {
+  animation: slapped 260ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes slapped {
+  from {
+    transform: scale(1.35, 1.2);
+  }
+  45% {
+    transform: scale(0.88, 0.94);
+  }
+}
+/* A finger along the tray scrolls it, a finger across takes a sticker out */
+@utility tray {
+  overflow: auto hidden;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  @variant flat {
+    overflow: hidden auto;
+    touch-action: pan-y;
+  }
+}
+@utility tray-item {
+  position: relative;
+  display: block;
+  cursor: grab;
+  touch-action: inherit;
+}
 @utility tremble {
   animation: tremble 130ms linear infinite alternate;
 }

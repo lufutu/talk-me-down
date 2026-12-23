@@ -7,6 +7,7 @@ import type { Job, Place, Thing } from "../game/crew.ts";
 import type { Game } from "../game/game.ts";
 import type { Result } from "../game/landing.ts";
 import { RULES } from "../game/repairs.ts";
+import { earned } from "../game/stickers.ts";
 import { report } from "../report.ts";
 import type { Board, Member, Room } from "./room.ts";
 
@@ -24,6 +25,7 @@ function showOf(game: Game, { title, note, trust, ending }: Result) {
   return {
     ...{ title, note, trust, ending, x, z, heading, roll, gearDown, cow },
     ...{ tally: { ...tally }, combo, slaps, fixed, broken },
+    stickers: earned(game),
   };
 }
 

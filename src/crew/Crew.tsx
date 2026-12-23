@@ -16,6 +16,7 @@ import {
 } from "react";
 import { api } from "../../convex/_generated/api";
 import { ALL_JOBS, JOBS, LOW, prankText, type Job } from "../game/crew.ts";
+import { isEnding } from "../game/endings.ts";
 import { isPilotLine, LINES, type LineKey } from "../game/lines.ts";
 import { saveSelf, savedSelf, SEATS } from "../game/looks.ts";
 import { newPlane } from "../game/plane.ts";
@@ -34,7 +35,9 @@ import { useArrivals, useTaps } from "../sound/hooks.ts";
 import { Sound } from "../sound/sound.ts";
 import { Booth } from "../ui/Booth.tsx";
 import { Bubble, SoundButtons, Panic, Timer } from "../ui/Hud.tsx";
+import { Passport, PassportButton } from "../ui/Passport.tsx";
 import { Radar, type RadarHandle } from "../ui/Radar.tsx";
+import { addRide, isSticker, readRecords } from "../ui/records.ts";
 import { RepairPanel, type RepairHandle } from "../ui/RepairPanel.tsx";
 import { ResultCard } from "../ui/ResultCard.tsx";
 import { JOB_SIGNS, THING_SIGNS } from "../ui/signs.ts";
@@ -465,6 +468,7 @@ export default function Crew({ code }: { code: string }) {
           code={code}
           board={scene}
           still={still === scene.flight}
+          name={name}
           crew={crew}
           tower={here?.tower !== false}
           party={party}
@@ -510,6 +514,7 @@ function Ending({
   code,
   board,
   still,
+  name,
   crew,
   tower,
   party,
@@ -521,6 +526,7 @@ function Ending({
   board: Ended;
   /** The plane has stopped, so the result can come. */
   still: boolean;
+  name: string;
   crew: Member[];
   tower: boolean;
   party: Party;
@@ -530,6 +536,19 @@ function Ending({
 }) {
   const { flight, mode, twist, points, ending } = board;
   const { outcome, grade, show } = ending;
+  // Friends get the stamp and the stickers too. A second time changes nothing.
+  const [mine] = useState(() => {
+    const how = show.ending ?? "";
+    if (!isEnding(how)) return null;
+    const { trust, combo, slaps, fixed } = show;
+    return addRide({
+      ...{ flight, ending: how, grade, points, mode, skies: board.skies },
+      ...{ trust, combo, slaps, fixed },
+      crew: crew.flatMap((one) => (one.name === name ? [] : one.name)),
+      stickers: (show.stickers ?? []).filter(isSticker),
+    }).entry;
+  });
+  const [open, setOpen] = useState(false);
   if (!still) return null;
   return (
     <main className="absolute inset-0">
@@ -540,8 +559,14 @@ function Ending({
         crew={{ code, flight, party, people: crew }}
         sound={sound}
         waiting={tower ? "Waiting for the tower" : "The tower went quiet"}
+        fresh={mine?.fresh}
+        stickers={mine?.stickers}
+        onPassport={() => setOpen(true)}
         onHome={onClose}
       />
+      {open && (
+        <Passport sound={sound} stamped onClose={() => setOpen(false)} />
+      )}
     </main>
   );
 }
@@ -564,8 +589,19 @@ function Lobby({
 }) {
   const takeJob = useMutation(api.crew.takeJob);
   const mine = crew.find((member) => member.name === name)?.job;
+  const [records, setRecords] = useState(readRecords);
+  const [open, setOpen] = useState(false);
   return (
     <main className="absolute inset-0">
+      {open && (
+        <Passport
+          sound={sound}
+          onClose={() => {
+            setOpen(false);
+            setRecords(readRecords());
+          }}
+        />
+      )}
       <Names
         cast={cast}
         party={party}
@@ -593,6 +629,17 @@ function Lobby({
           </p>
           <SoundButtons sound={sound} />
         </div>
+        {records.stamps > 0 && (
+          <div className="mt-3 flex">
+            <PassportButton
+              records={records}
+              onOpen={() => {
+                sound.start();
+                setOpen(true);
+              }}
+            />
+          </div>
+        )}
         <div className="mt-auto grid grid-cols-1 items-end gap-2 flat:grid-cols-2 big:grid-cols-[minmax(0,24rem)_minmax(0,24rem)] big:justify-between">
           <div className="relative grid min-w-0 grid-cols-1 gap-2">
             <Booth className="bottom-[calc(100%-0.75rem)] left-0 h-28 w-31 big:h-46 big:w-51" />
